@@ -21,9 +21,9 @@ MODELS = {
     "kimi": ("bailian_kimi_k2_6", "kimi_k2_6", "kimi-k2.6", "kimi-k2.6"),
     "mimo": ("mimo25", "mimo_v2_5", "mimo-v2.5", "mimo-v2.5"),
     "minimax": ("minimax_m3", "minimax_m3", "MiniMax-M3", "minimax-m3"),
-    "gemini": ("teamrouter_gemini36_flash", "gemini_3_6_flash", "gemini-3.6-flash", "gemini-3.6-flash"),
+    "gemini": ("openrouter_gemini36_flash", "gemini_3_6_flash", "google/gemini-3.6-flash", "gemini-3.6-flash"),
     "seed": ("doubao_seed_2_1_pro", "seed_2_1_pro", "doubao-seed-2-1-pro-260628", "seed-2.1-pro"),
-    "opus": ("teamrouter_opus5", None, None, "opus-5"),
+    "opus": ("openrouter_opus5", None, None, "opus-5"),
 }
 
 
@@ -56,6 +56,8 @@ def run(a, out):
         a.harness or ("codex" if gpt else "claude-code"))
     provider, proxy, model, folder = (None, None, a.model, None) if gpt else MODELS[a.model]
     env = os.environ.copy()
+    if provider and provider.startswith("openrouter_") and not env.get("OPENROUTER_API_KEY", "").strip():
+        raise ValueError(f"Set OPENROUTER_API_KEY to run {a.model}")
     for key in ("CODEX_EVAL_PROVIDER", "CODEX_EVAL_CLEAN_MODE", "CODEX_EVAL_PROVIDER_BASE_URL",
                 "CODEX_EVAL_INSTRUCTIONS_FILE", "WEB_META_EVAL_MCP_SERVER"):
         env.pop(key, None)

@@ -55,26 +55,26 @@ from run_provider_batch import (
 SUPPORTED_PROVIDERS = {
     "mimo25": "mimo-v2.5-independent-frames-16fps",
     "minimax_m3": "minimax-m3-independent-frames-16fps",
-    "teamrouter_gemini36_flash": "gemini-3.6-flash-independent-frames-16fps",
+    "openrouter_gemini36_flash": "gemini-3.6-flash-independent-frames-16fps",
 }
 TRANSPORT_VERSION = "independent_frames_exact_fps_v1"
-_TEAMROUTER_REQUEST_GATE = threading.Lock()
-_TEAMROUTER_NEXT_REQUEST_AT = 0.0
+_OPENROUTER_REQUEST_GATE = threading.Lock()
+_OPENROUTER_NEXT_REQUEST_AT = 0.0
 
 
 def wait_for_provider_request_slot(provider_name: str) -> None:
-    """Stagger large TeamRouter image requests without reducing worker concurrency."""
-    if provider_name != "teamrouter_gemini36_flash":
+    """Stagger large OpenRouter image requests without reducing worker concurrency."""
+    if provider_name != "openrouter_gemini36_flash":
         return
-    interval = float(os.environ.get("TEAMROUTER_GEMINI_START_INTERVAL_SECONDS", "10"))
+    interval = float(os.environ.get("OPENROUTER_GEMINI_START_INTERVAL_SECONDS", "10"))
     if interval <= 0:
         return
-    global _TEAMROUTER_NEXT_REQUEST_AT
-    with _TEAMROUTER_REQUEST_GATE:
-        delay = max(0.0, _TEAMROUTER_NEXT_REQUEST_AT - time.monotonic())
+    global _OPENROUTER_NEXT_REQUEST_AT
+    with _OPENROUTER_REQUEST_GATE:
+        delay = max(0.0, _OPENROUTER_NEXT_REQUEST_AT - time.monotonic())
         if delay:
             time.sleep(delay)
-        _TEAMROUTER_NEXT_REQUEST_AT = time.monotonic() + interval
+        _OPENROUTER_NEXT_REQUEST_AT = time.monotonic() + interval
 
 
 def parse_args() -> argparse.Namespace:
@@ -199,7 +199,9 @@ def build_payload(
         payload["max_completion_tokens"] = payload.pop("max_tokens")
         payload["thinking"] = {"type": "adaptive"}
         payload["reasoning_split"] = True
-    if reasoning_effort := PROVIDERS[provider_name].get("reasoning_effort"):
+    if provider_name == "openrouter_gemini36_flash":
+        payload["reasoning"] = {"effort": PROVIDERS[provider_name]["reasoning_effort"]}
+    elif reasoning_effort := PROVIDERS[provider_name].get("reasoning_effort"):
         payload["reasoning_effort"] = reasoning_effort
     return payload
 
@@ -343,7 +345,7 @@ def post_payload(
     provider = PROVIDERS[provider_name]
     ca_env = {
         "mimo25": "MIMO_CA_BUNDLE",
-        "teamrouter_gemini36_flash": "TEAMOROUTER_CA_BUNDLE",
+        "openrouter_gemini36_flash": "OPENROUTER_CA_BUNDLE",
     }.get(provider_name)
     default_ca: str | bool = (
         "/etc/ssl/certs/ca-certificates.crt"
@@ -355,7 +357,7 @@ def post_payload(
         try:
             wait_for_provider_request_slot(provider_name)
             request_timeout: int | tuple[int, int] = timeout
-            if provider_name == "teamrouter_gemini36_flash":
+            if provider_name == "openrouter_gemini36_flash":
                 request_timeout = (60, min(timeout, 600))
             response = requests.post(
                 provider["base_url"].rstrip("/") + "/chat/completions",
@@ -364,7 +366,7 @@ def post_payload(
                     "Content-Type": "application/json",
                     **(
                         {"Connection": "close"}
-                        if provider_name == "teamrouter_gemini36_flash"
+                        if provider_name == "openrouter_gemini36_flash"
                         else {}
                     ),
                 },
@@ -416,7 +418,8 @@ def completed_with_matching_transport(
         else effective_fps == float(fps)
     )
     return (
-        config.get("visual_transport_version") == TRANSPORT_VERSION
+        config.get("provider") == provider_name
+        and config.get("visual_transport_version") == TRANSPORT_VERSION
         and float(config.get("requested_fps")) == float(fps)
         and fps_matches
         and int(config.get("max_width")) == int(max_width)

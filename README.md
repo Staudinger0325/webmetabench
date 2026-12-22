@@ -34,10 +34,12 @@ Stop the preview before evaluation. The runner starts a server for each task fro
 | Model argument | Authentication |
 |---|---|
 | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | Codex CLI login |
-| `opus`, `gemini` | Teamorouter: `TEAMOROUTER_API_KEY` |
+| `opus`, `gemini` | OpenRouter: `OPENROUTER_API_KEY` |
 | `qwen`, `kimi` | Alibaba Cloud Model Studio: `DASHSCOPE_API_KEY` |
 | `seed` | Volcengine: `ARK_API_KEY`; set `WEB_META_SEED_2_1_PRO_MODEL` for a custom endpoint ID |
 | `mimo`, `minimax` | Xiaomi: `MIMO_API_KEY`; MiniMax: `MINIMAX_API_KEY` |
+
+The public runners use OpenRouter for [Gemini 3.6 Flash](https://openrouter.ai/google/gemini-3.6-flash) and [Claude Opus 5](https://openrouter.ai/anthropic/claude-opus-5). The paper used a different gateway. Use a fresh run name when switching providers. For the Docker example below, replace `-e DASHSCOPE_API_KEY` with `-e OPENROUTER_API_KEY` and `--model qwen` with `--model gemini` or `--model opus`.
 
 ### Claude Code on Linux
 
@@ -89,7 +91,7 @@ tar -xzf downloads/gold-videos.tar.gz -C downloads
 python evaluation/bench.py run --task gold-video --model gpt-5.6-sol --effort max --name sol-video --concurrency 2
 ```
 
-GPT and Opus receive individual frames targeting 16 fps, capped at 96 frames per clip. Native video sampling depends on the provider. For MiMo, MiniMax, and Gemini, `--task gold-video-16fps` runs a separate frame-based experiment. Report it separately from native video results.
+Gemini receives an MP4 via OpenRouter Chat Completions. GPT and Opus receive individual frames targeting 16 fps, capped at 96 frames per clip. Native video sampling depends on the provider. For MiMo, MiniMax, and Gemini, `--task gold-video-16fps` runs a separate frame-based experiment. Report it separately from native video results.
 
 ## Score saved reports
 

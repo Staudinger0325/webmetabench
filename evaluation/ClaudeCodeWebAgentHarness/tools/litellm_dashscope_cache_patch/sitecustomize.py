@@ -58,50 +58,6 @@ NATIVE_VIDEO_STRATEGIES = {
 }
 THINKING_TYPES = {"enabled", "disabled", "auto"}
 REASONING_EFFORTS = {"minimal", "low", "medium", "high", "xhigh", "max"}
-TEAMROUTER_GEMINI_PROTOCOL_KEYS = {
-    "system_instruction": "systemInstruction",
-    "generation_config": "generationConfig",
-    "thinking_config": "thinkingConfig",
-    "thinking_level": "thinkingLevel",
-    "thinking_budget": "thinkingBudget",
-    "include_thoughts": "includeThoughts",
-    "max_output_tokens": "maxOutputTokens",
-    "candidate_count": "candidateCount",
-    "stop_sequences": "stopSequences",
-    "top_p": "topP",
-    "top_k": "topK",
-    "response_mime_type": "responseMimeType",
-    "response_schema": "responseSchema",
-    "response_json_schema": "responseJsonSchema",
-    "presence_penalty": "presencePenalty",
-    "frequency_penalty": "frequencyPenalty",
-    "media_resolution": "mediaResolution",
-    "function_call": "functionCall",
-    "function_response": "functionResponse",
-    "inline_data": "inlineData",
-    "file_data": "fileData",
-    "thought_signature": "thoughtSignature",
-    "video_metadata": "videoMetadata",
-    "mime_type": "mimeType",
-    "file_uri": "fileUri",
-    "display_name": "displayName",
-    "function_declarations": "functionDeclarations",
-    "function_calling_config": "functionCallingConfig",
-    "allowed_function_names": "allowedFunctionNames",
-    "tool_config": "toolConfig",
-    "cached_content": "cachedContent",
-    "safety_settings": "safetySettings",
-    "code_execution": "codeExecution",
-    "executable_code": "executableCode",
-    "code_execution_result": "codeExecutionResult",
-    "google_search": "googleSearch",
-    "google_search_retrieval": "googleSearchRetrieval",
-    "dynamic_retrieval_config": "dynamicRetrievalConfig",
-    "url_context": "urlContext",
-    "start_offset": "startOffset",
-    "end_offset": "endOffset",
-}
-TEAMROUTER_GEMINI_OPAQUE_KEYS = {"args", "response", "parameters", "properties"}
 _MOONSHOT_UPLOAD_CACHE = {}
 _MOONSHOT_UPLOADED_FILES = []
 
@@ -230,94 +186,6 @@ def _configured_reasoning_effort() -> str | None:
 def _configured_reasoning_summary() -> str | None:
     value = os.environ.get("WEB_META_EVAL_REASONING_SUMMARY", "").strip().lower()
     return value if value in REASONING_SUMMARIES else None
-
-
-def _teamrouter_gemini_camelcase_enabled() -> bool:
-    return os.environ.get("WEB_META_EVAL_TEAMROUTER_GEMINI_CAMELCASE") == "1"
-
-
-def _camelize_teamrouter_gemini_protocol(value):
-    if isinstance(value, list):
-        return [_camelize_teamrouter_gemini_protocol(item) for item in value]
-    if not isinstance(value, dict):
-        return value
-
-    converted = {}
-    for key, item in value.items():
-        converted_key = TEAMROUTER_GEMINI_PROTOCOL_KEYS.get(key, key)
-        if converted_key in TEAMROUTER_GEMINI_OPAQUE_KEYS:
-            converted[converted_key] = item
-        else:
-            converted[converted_key] = _camelize_teamrouter_gemini_protocol(item)
-    return converted
-
-
-def _patch_litellm_teamrouter_gemini_request_keys() -> None:
-    if not _teamrouter_gemini_camelcase_enabled():
-        return
-
-    try:
-        from litellm.llms.vertex_ai.gemini import transformation
-    except Exception:
-        return
-
-    original = transformation._transform_request_body
-    if getattr(original, "_web_meta_eval_teamrouter_gemini_camelcase", False):
-        return
-
-    def transform_request_body_with_camelcase(*args, **kwargs):
-        request_body = original(*args, **kwargs)
-        request_body = _camelize_teamrouter_gemini_protocol(request_body)
-        generation_config = request_body.setdefault("generationConfig", {})
-        if isinstance(generation_config, dict):
-            thinking_config = generation_config.setdefault("thinkingConfig", {})
-            if isinstance(thinking_config, dict):
-                thinking_config["includeThoughts"] = True
-                if "thinkingLevel" not in thinking_config and "thinkingBudget" not in thinking_config:
-                    thinking_config["thinkingLevel"] = "HIGH"
-        return request_body
-
-    transform_request_body_with_camelcase._web_meta_eval_teamrouter_gemini_camelcase = True
-    transformation._transform_request_body = transform_request_body_with_camelcase
-
-
-def _patch_litellm_teamrouter_gemini_streaming_reasoning() -> None:
-    if not _teamrouter_gemini_camelcase_enabled():
-        return
-    try:
-        from litellm.llms.vertex_ai.gemini.vertex_and_google_ai_studio_gemini import (
-            VertexGeminiConfig,
-        )
-    except Exception:
-        return
-
-    original = VertexGeminiConfig._create_streaming_choice
-    if getattr(original, "_web_meta_eval_teamrouter_gemini_reasoning", False):
-        return
-
-    def create_streaming_choice_with_reasoning(*args, **kwargs):
-        choice = original(*args, **kwargs)
-        chat_completion_message = kwargs.get("chat_completion_message")
-        if chat_completion_message is None and args:
-            chat_completion_message = args[0]
-        if not isinstance(chat_completion_message, dict):
-            return choice
-
-        delta = getattr(choice, "delta", None)
-        if delta is None:
-            return choice
-
-        reasoning_content = chat_completion_message.get("reasoning_content")
-        if reasoning_content is not None:
-            setattr(delta, "reasoning_content", reasoning_content)
-
-        thinking_blocks = chat_completion_message.get("thinking_blocks")
-        if thinking_blocks:
-            setattr(delta, "thinking_blocks", thinking_blocks)
-        return choice
-
-    create_streaming_choice_with_reasoning._web_meta_eval_teamrouter_gemini_reasoning = True
-    VertexGeminiConfig._create_streaming_choice = staticmethod(create_streaming_choice_with_reasoning)
 
 
 def _get_field(value, key, default=None):
@@ -1104,7 +972,16 @@ def _apply_provider_reasoning_controls(translated) -> None:
     if thinking_type:
         translated["thinking"] = {"type": thinking_type}
         extra_body["thinking"] = {"type": thinking_type}
-    if reasoning_effort:
+    if os.environ.get("WEB_META_EVAL_NATIVE_VIDEO_STRATEGY") == "openrouter":
+        # Use OpenRouter's unified reasoning parameter, not the provider's
+        # proprietary thinking or summary fields.
+        translated.pop("reasoning_effort", None)
+        translated.pop("reasoning", None)
+        extra_body.pop("reasoning_effort", None)
+        if reasoning_effort:
+            extra_body["reasoning"] = {"effort": reasoning_effort}
+        reasoning_summary = None
+    elif reasoning_effort:
         translated["reasoning_effort"] = reasoning_effort
         extra_body["reasoning_effort"] = reasoning_effort
     if reasoning_summary:
@@ -1376,6 +1253,7 @@ def _patch_litellm_anthropic_request_cache_breakpoint() -> None:
             ).strip().lower()
             if (
                 _reasoning_capture_enabled()
+                and not configured_model_name.startswith(("google/", "anthropic/"))
                 and "gpt" not in model_name
                 and "gpt" not in configured_model_name
                 and "mimo" not in model_name
@@ -1794,8 +1672,6 @@ def _patch_litellm_anthropic_usage_translation() -> None:
 
 
 _force_chat_completions_for_anthropic_messages()
-_patch_litellm_teamrouter_gemini_request_keys()
-_patch_litellm_teamrouter_gemini_streaming_reasoning()
 _patch_litellm_openai_cache_control()
 _patch_litellm_anthropic_message_native_video()
 _patch_litellm_anthropic_request_cache_breakpoint()

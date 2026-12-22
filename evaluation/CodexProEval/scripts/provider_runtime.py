@@ -51,7 +51,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "qwen_3_7_plus": ProviderSpec("qwen37_plus", "qwen3.7-plus", default_concurrency=3),
     "kimi_k2_6": ProviderSpec("bailian_kimi_k2_6", "kimi-k2.6", default_concurrency=6),
     "gemini_3_6_flash": ProviderSpec(
-        "teamrouter_gemini36_flash", "gemini-3.6-flash", default_concurrency=6
+        "openrouter_gemini36_flash", "google/gemini-3.6-flash", default_concurrency=6
     ),
 }
 
@@ -269,7 +269,7 @@ def start_provider_gateway(
     reasoning_effort = str(backend.get("reasoning_effort") or spec.reasoning_effort)
     native_video = bool(claude_runtime.supports_native_video_upload(backend))
     strategy = str(claude_runtime.native_video_strategy_for_backend(backend))
-    key_name = str(backend.get("api_key_env") or backend.get("env") or "")
+    key_name = str(backend.get("env_key") or backend.get("api_key_env") or backend.get("env") or "")
     if key_name and not os.environ.get(key_name):
         raise RuntimeError(f"missing provider credential {key_name} for {provider}")
 
@@ -293,7 +293,7 @@ def start_provider_gateway(
             "WEB_META_EVAL_NATIVE_VIDEO_MANIFEST": str(manifest_path),
             "WEB_META_EVAL_NATIVE_VIDEO_STRATEGY": strategy,
             "WEB_META_EVAL_NATIVE_VIDEO_MODEL": upstream_model,
-            "WEB_META_EVAL_NATIVE_VIDEO_API_BASE": str(backend.get("base_url") or ""),
+            "WEB_META_EVAL_NATIVE_VIDEO_API_BASE": str(backend.get("litellm", {}).get("api_base") or backend.get("base_url") or ""),
             "WEB_META_EVAL_NATIVE_VIDEO_API_KEY": os.environ.get(key_name, ""),
             "WEB_META_EVAL_STABLE_PROMPT_CACHE": "1",
             "WEB_META_EVAL_FORCE_RESPONSES_TO_CHAT": "1",
@@ -302,11 +302,6 @@ def start_provider_gateway(
             "WEB_META_EVAL_REASONING_SUMMARY": "detailed",
             "WEB_META_EVAL_REASONING_SPLIT": "1"
             if spec.backend_id == "minimax_m3"
-            else "0",
-            # TeamRouter cache priming issues a separate inference request.
-            # Clean Codex must preserve a one-request/one-response agent loop.
-            "WEB_META_EVAL_TEAMROUTER_OPENAI_CACHE": "1"
-            if spec.backend_id == "teamrouter_gemini36_flash" and not clean_codex
             else "0",
         }
     )

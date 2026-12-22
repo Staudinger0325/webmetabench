@@ -52,6 +52,9 @@ from common import (
     write_json,
 )
 
+sys.path.insert(0, str(TOOLS_DIR))
+from meta_eval_runtime import OPENROUTER_PROVIDERS  # noqa: E402
+
 PROVIDERS = {
     "mimo25": {
         "base_url": "https://api.xiaomimimo.com/v1",
@@ -106,25 +109,8 @@ PROVIDERS = {
         "native_video_strategy": "minimax",
         "max_tokens": 65536,
     },
-    "teamrouter_opus5": {
-        "base_url": "https://api.teamorouter.com/v1",
-        "litellm_base_url": "https://api.teamorouter.com",
-        "env": "TEAMOROUTER_API_KEY",
-        "model": "claude-opus-5",
-        "litellm_model": "anthropic/claude-opus-5",
-        "max_tokens": 65536,
-    },
-    "teamrouter_gemini36_flash": {
-        "base_url": "https://api.teamorouter.com/v1",
-        "litellm_base_url": "https://api.teamorouter.com/v1",
-        "env": "TEAMOROUTER_API_KEY",
-        "model": "gemini-3.6-flash",
-        "litellm_model": "openai/gemini-3.6-flash",
-        "native_video": True,
-        "native_video_strategy": "gemini",
-        "reasoning_effort": "high",
-        "max_tokens": 65536,
-    },
+    **{name: {**route, "max_tokens": 65536}
+       for name, route in OPENROUTER_PROVIDERS.items()},
 }
 
 
@@ -154,15 +140,15 @@ PROVIDER_SETTINGS = {
         "native_video": True,
         "native_video_strategy": "minimax",
     },
-    "teamrouter_opus5": {
+    "openrouter_opus5": {
         "run_name": "opus-5",
         "native_video": False,
         "native_video_strategy": "disabled",
     },
-    "teamrouter_gemini36_flash": {
+    "openrouter_gemini36_flash": {
         "run_name": "gemini-3.6-flash",
         "native_video": True,
-        "native_video_strategy": "gemini",
+        "native_video_strategy": "openrouter",
     },
 }
 MASTER_KEY = "sk-" + secrets.token_hex(32)
@@ -287,7 +273,7 @@ def start_proxy(
         "dashscope",
         "bailian_kimi",
         "minimax",
-        "gemini",
+        "openrouter",
     }:
         env["LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES"] = "True"
         env["WEB_META_EVAL_FORCE_CHAT_COMPLETIONS"] = "1"
@@ -429,7 +415,10 @@ def build_openai_native_video_payload(
         payload["max_completion_tokens"] = payload.pop("max_tokens")
         payload["thinking"] = {"type": "adaptive"}
         payload["reasoning_split"] = True
-    if reasoning_effort := PROVIDERS[provider_name].get("reasoning_effort"):
+    if provider_name == "openrouter_gemini36_flash":
+        payload["messages"][-1]["content"][-1].pop("media_resolution", None)
+        payload["reasoning"] = {"effort": PROVIDERS[provider_name]["reasoning_effort"]}
+    elif reasoning_effort := PROVIDERS[provider_name].get("reasoning_effort"):
         payload["reasoning_effort"] = reasoning_effort
     return payload
 
@@ -471,7 +460,7 @@ def post_openai_native_video_direct(
     ca_env = {
         "mimo25": "MIMO_CA_BUNDLE",
         "doubao_seed_2_1_pro": "ARK_CA_BUNDLE",
-        "teamrouter_gemini36_flash": "TEAMOROUTER_CA_BUNDLE",
+        "openrouter_gemini36_flash": "OPENROUTER_CA_BUNDLE",
     }.get(provider_name)
     default_ca: str | bool = (
         "/etc/ssl/certs/ca-certificates.crt"
@@ -645,7 +634,8 @@ def run_one(
         try:
             previous_config = read_json(sample_dir / "run_config.json")
             completed = (
-                previous_config.get("native_video_upload")
+                previous_config.get("provider") == provider_name
+                and previous_config.get("native_video_upload")
                 == settings["native_video"]
             )
             if completed and not settings["native_video"]:
@@ -653,7 +643,7 @@ def run_one(
                     previous_config.get("fallback_transport")
                     == FRAME_SEQUENCE_TRANSPORT
                 )
-            if completed and provider_name == "teamrouter_opus5":
+            if completed and provider_name == "openrouter_opus5":
                 completed = (
                     previous_config.get("visual_transport_validation")
                     == VISUAL_TRANSPORT_VALIDATION_VERSION
@@ -704,7 +694,7 @@ def run_one(
                 "fallback_metadata": fallback_metadata,
                 "visual_transport_validation": (
                     VISUAL_TRANSPORT_VALIDATION_VERSION
-                    if provider_name == "teamrouter_opus5"
+                    if provider_name == "openrouter_opus5"
                     else None
                 ),
                 "archived_attempt": str(archived) if archived else None,
@@ -716,7 +706,7 @@ def run_one(
             "mimo25",
             "doubao_seed_2_1_pro",
             "minimax_m3",
-            "teamrouter_gemini36_flash",
+            "openrouter_gemini36_flash",
         }:
             response = post_openai_native_video_direct(
                 provider_name,
@@ -747,7 +737,7 @@ def run_one(
                 suspect = False
                 effective_tokens = None
                 minimum_tokens = None
-                if provider_name == "teamrouter_opus5" and fallback_frames:
+                if provider_name == "openrouter_opus5" and fallback_frames:
                     suspect, effective_tokens, minimum_tokens = (
                         fallback_visual_transport_is_suspect(
                             response,
@@ -871,7 +861,7 @@ def main() -> int:
         if args.provider not in {
             "mimo25",
             "doubao_seed_2_1_pro",
-            "teamrouter_gemini36_flash",
+            "openrouter_gemini36_flash",
         }:
             process, proxy_port = start_proxy(args.provider, provider, settings, state_root, native_manifest)
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.concurrency) as executor:

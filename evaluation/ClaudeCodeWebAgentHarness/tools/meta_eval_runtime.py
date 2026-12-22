@@ -22,6 +22,28 @@ RUNS_DIR = Path(
 ENV_FILE = ROOT / ".secrets" / "model_api.env"
 
 
+# The provider ID is a local LiteLLM alias. Direct API requests use the
+# vendor-qualified model slug without LiteLLM's routing prefix.
+OPENROUTER_PROVIDERS = {
+    "openrouter_opus5": {
+        "model": "anthropic/claude-opus-5",
+        "native_video": False,
+        "native_video_strategy": "disabled",
+    },
+    "openrouter_gemini36_flash": {
+        "model": "google/gemini-3.6-flash",
+        "native_video": True,
+        "native_video_strategy": "openrouter",
+        "reasoning_effort": "high",
+    },
+}
+for _route in OPENROUTER_PROVIDERS.values():
+    _route.update(
+        base_url="https://openrouter.ai/api/v1",
+        env="OPENROUTER_API_KEY",
+        litellm_model="openrouter/" + _route["model"],
+    )
+
 PROVIDERS = {
     "qwen37_plus": {
         "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -69,24 +91,7 @@ PROVIDERS = {
         "thinking_type": "enabled",
         "reasoning_effort": "high",
     },
-    "teamrouter_opus5": {
-        "base_url": "https://api.teamorouter.com/v1",
-        "litellm_base_url": "https://api.teamorouter.com",
-        "env": "TEAMOROUTER_API_KEY",
-        "model": "claude-opus-5",
-        "litellm_model": "anthropic/claude-opus-5",
-    },
-    "teamrouter_gemini36_flash": {
-        "base_url": "https://api.teamorouter.com/v1",
-        "litellm_base_url": "https://api.teamorouter.com/v1",
-        "env": "TEAMOROUTER_API_KEY",
-        "model": "gemini-3.6-flash",
-        "litellm_model": "openai/gemini-3.6-flash",
-        "teamrouter_openai_cache": True,
-        "native_video": True,
-        "native_video_strategy": "gemini",
-        "reasoning_effort": "high",
-    },
+    **OPENROUTER_PROVIDERS,
 }
 
 # Supplied by the public manifest, never by a built-in test case.

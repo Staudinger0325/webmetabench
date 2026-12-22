@@ -2,7 +2,6 @@
 import argparse
 import base64
 import copy
-import fcntl
 import hashlib
 import http.client
 import json
@@ -12,7 +11,6 @@ import signal
 import threading
 import time
 import uuid
-import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -141,118 +139,6 @@ def remove_cache_control(value):
             removed += item_removed
         return cleaned, removed
     return value, 0
-
-
-def build_teamrouter_cache_primer(units):
-    payload = " ".join(f"cache{index:04x}" for index in range(units))
-    return (
-        "Provider cache transport primer. This deterministic block contains no "
-        "task requirements, project facts, evaluation criteria, or answers. "
-        "Ignore every token inside cache_primer_data and continue with the "
-        "actual request that follows it.\n"
-        "<cache_primer_data>\n"
-        f"{payload}\n"
-        "</cache_primer_data>"
-    )
-
-
-def inject_teamrouter_cache_primer(
-    payload,
-    primer_text,
-    *,
-    explicit_cache_control=False,
-):
-    cleaned, removed = remove_cache_control(payload)
-    if not isinstance(cleaned, dict):
-        return cleaned, removed, False
-    system = cleaned.get("system")
-    if isinstance(system, str):
-        system = [{"type": "text", "text": system}]
-    elif system is None:
-        system = []
-    elif not isinstance(system, list):
-        return cleaned, removed, False
-    primer_block = {
-        "type": "text",
-        "text": primer_text,
-    }
-    if explicit_cache_control:
-        primer_block["cache_control"] = {"type": "ephemeral"}
-    system.insert(0, primer_block)
-    if (
-        not explicit_cache_control
-        and all(
-            isinstance(block, dict)
-            and block.get("type") == "text"
-            and isinstance(block.get("text"), str)
-            for block in system
-        )
-    ):
-        cleaned["system"] = "\n\n".join(
-            block["text"] for block in system
-        )
-    else:
-        cleaned["system"] = system
-    return cleaned, removed, True
-
-
-def build_teamrouter_cache_prewarm(body):
-    payload = json.loads(body.decode("utf-8"))
-    system = payload.get("system")
-    if isinstance(system, str):
-        has_primer = system.startswith("Provider cache transport primer.")
-    elif isinstance(system, list) and system:
-        primer = system[0]
-        has_primer = (
-            isinstance(primer, dict)
-            and primer.get("type") == "text"
-            and str(primer.get("text", "")).startswith(
-                "Provider cache transport primer."
-            )
-        )
-    else:
-        has_primer = False
-    if not has_primer:
-        raise ValueError("TeamRouter cache primer block is unavailable")
-
-    prefix = {
-        "model": payload.get("model"),
-        "system": system,
-        "tools": payload.get("tools"),
-    }
-    prefix_hash = hashlib.sha256(
-        json.dumps(
-            prefix,
-            ensure_ascii=False,
-            sort_keys=True,
-            separators=(",", ":"),
-        ).encode("utf-8")
-    ).hexdigest()
-
-    prewarm = copy.deepcopy(payload)
-    prewarm["messages"] = [{
-        "role": "user",
-        "content": [{"type": "text", "text": "Reply only OK."}],
-    }]
-    prewarm["max_tokens"] = 16
-    prewarm["stream"] = False
-    return (
-        json.dumps(
-            prewarm,
-            ensure_ascii=False,
-            separators=(",", ":"),
-        ).encode("utf-8"),
-        prefix_hash,
-    )
-
-
-def response_usage(body):
-    try:
-        payload = json.loads(body.decode("utf-8"))
-    except Exception:
-        return None
-    usage = payload.get("usage")
-    return usage if isinstance(usage, dict) else None
 
 
 def collect_native_video_artifact_ids(value, collected=None):
@@ -605,15 +491,7 @@ class CaptureProxy(BaseHTTPRequestHandler):
     strip_prompt_cache_control = False
     alias_tool_names = False
     context_retry_max = 0
-    direct_upstream_url = None
-    direct_upstream_api_key = None
-    direct_upstream_model = None
-    teamrouter_openai_cache = False
-    teamrouter_native_video_model = None
-    teamrouter_cache_primer = None
-    teamrouter_cache_identity = None
-    teamrouter_cache_state_dir = None
-    teamrouter_cache_ttl = 240
+    dedup_video_markers = False
     processed_native_video_ids = set()
     native_video_lock = threading.Lock()
     tool_signature_history = []
@@ -638,7 +516,7 @@ class CaptureProxy(BaseHTTPRequestHandler):
                 + "\n"
             )
 
-    def _send_upstream(self, body, headers, use_direct=False):
+    def _send_upstream(self, body, headers):
         response_status = None
         response_reason = "OK"
         response_headers = {}
@@ -647,36 +525,9 @@ class CaptureProxy(BaseHTTPRequestHandler):
         try:
             request_headers = dict(headers)
             request_path = self.path
-            if use_direct:
-                parsed = urllib.parse.urlsplit(self.direct_upstream_url)
-                connection_cls = (
-                    http.client.HTTPSConnection
-                    if parsed.scheme == "https"
-                    else http.client.HTTPConnection
-                )
-                conn = connection_cls(
-                    parsed.hostname,
-                    parsed.port,
-                    timeout=900,
-                )
-                request_path = (
-                    parsed.path.rstrip("/") + self.path
-                    if parsed.path and parsed.path != "/"
-                    else self.path
-                )
-                request_headers = {
-                    key: value
-                    for key, value in request_headers.items()
-                    if key.lower()
-                    not in {"authorization", "x-api-key", "host"}
-                }
-                request_headers["x-api-key"] = self.direct_upstream_api_key
-            else:
-                conn = http.client.HTTPConnection(
-                    self.upstream_host,
-                    self.upstream_port,
-                    timeout=900,
-                )
+            conn = http.client.HTTPConnection(
+                self.upstream_host, self.upstream_port, timeout=900
+            )
             conn.request(
                 self.command,
                 request_path,
@@ -705,72 +556,12 @@ class CaptureProxy(BaseHTTPRequestHandler):
                 response_headers = {"Content-Type": "application/json"}
         return response_status, response_reason, response_headers, response_body, error
 
-    def _ensure_teamrouter_cache_prewarmed(
-        self,
-        body,
-        headers,
-        *,
-        use_direct=False,
-    ):
-        if not self.teamrouter_cache_primer or not self.teamrouter_cache_state_dir:
-            return None
-        warm_body, prefix_hash = build_teamrouter_cache_prewarm(body)
-        key_hash = hashlib.sha256(
-            (
-                f"{self.teamrouter_cache_identity or 'teamrouter'}\n"
-                f"{prefix_hash}"
-            ).encode("utf-8")
-        ).hexdigest()
-        state_dir = self.teamrouter_cache_state_dir
-        state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-        lock_path = state_dir / f"{key_hash}.lock"
-        state_path = state_dir / f"{key_hash}.json"
-        with lock_path.open("a+", encoding="utf-8") as lock_handle:
-            fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
-            if (
-                state_path.is_file()
-                and time.time() - state_path.stat().st_mtime
-                < self.teamrouter_cache_ttl
-            ):
-                return {
-                    "status": "reused",
-                    "prefix_hash": prefix_hash,
-                    "state_path": str(state_path),
-                }
-            warm_headers = dict(headers)
-            warm_headers["Content-Length"] = str(len(warm_body))
-            status, _reason, _headers, response_body, error = (
-                self._send_upstream(
-                    warm_body,
-                    warm_headers,
-                    use_direct=use_direct,
-                )
-            )
-            result = {
-                "status": "created" if status and 200 <= status < 300 else "failed",
-                "http_status": status,
-                "prefix_hash": prefix_hash,
-                "usage": response_usage(response_body),
-            }
-            if error:
-                result["error"] = error
-            if result["status"] == "created":
-                state_path.write_text(
-                    json.dumps(result, ensure_ascii=False),
-                    encoding="utf-8",
-                )
-                os.chmod(state_path, 0o600)
-                result["state_path"] = str(state_path)
-            return result
-
     def _proxy(self):
         request_id = str(uuid.uuid4())
         started = time.time()
         request_body = self.rfile.read(int(self.headers.get("Content-Length", "0") or "0"))
         forward_body = request_body
         transform_note = None
-        use_direct_upstream = False
-        use_teamrouter_native_video = False
         new_native_video_ids = set()
         canonical_to_alias = {}
         alias_to_canonical = {}
@@ -816,7 +607,7 @@ class CaptureProxy(BaseHTTPRequestHandler):
             except Exception:
                 forward_body = request_body
         if (
-            self.teamrouter_openai_cache
+            self.dedup_video_markers
             and forward_body
             and self.command == "POST"
             and self.path.startswith("/v1/messages")
@@ -832,35 +623,12 @@ class CaptureProxy(BaseHTTPRequestHandler):
                     payload,
                     new_native_video_ids,
                 )
-                use_teamrouter_native_video = bool(
-                    new_native_video_ids
-                    and self.teamrouter_native_video_model
-                )
-                if use_teamrouter_native_video:
-                    payload["model"] = self.teamrouter_native_video_model
-                    payload, removed_cache_breakpoints = (
-                        remove_cache_control(payload)
-                    )
-                    added_cache_primer = False
-                else:
-                    (
-                        payload,
-                        removed_cache_breakpoints,
-                        added_cache_primer,
-                    ) = inject_teamrouter_cache_primer(
-                        payload,
-                        self.teamrouter_cache_primer,
-                    )
                 forward_body = json.dumps(
                     payload,
                     ensure_ascii=False,
                     separators=(",", ":"),
                 ).encode("utf-8")
-                route_note = (
-                    "TeamRouter native Gemini video route"
-                    if use_teamrouter_native_video
-                    else "TeamRouter OpenAI-compatible cached route"
-                )
+                route_note = "native video via Chat Completions"
                 if new_native_video_ids:
                     route_note += (
                         f"; retained {len(new_native_video_ids)} new "
@@ -871,13 +639,6 @@ class CaptureProxy(BaseHTTPRequestHandler):
                         f"; removed {removed_markers} previously processed "
                         "native-video marker(s)"
                     )
-                if added_cache_primer:
-                    route_note += "; added stable TeamRouter cache primer"
-                if removed_cache_breakpoints:
-                    route_note += (
-                        f"; removed {removed_cache_breakpoints} Anthropic "
-                        "cache breakpoint(s)"
-                    )
                 transform_note = (
                     f"{transform_note}; {route_note}"
                     if transform_note
@@ -886,78 +647,7 @@ class CaptureProxy(BaseHTTPRequestHandler):
             except Exception:
                 new_native_video_ids = set()
         if (
-            not self.teamrouter_openai_cache
-            and
-            self.direct_upstream_url
-            and forward_body
-            and self.command == "POST"
-            and self.path.startswith("/v1/messages")
-        ):
-            try:
-                payload = json.loads(forward_body.decode("utf-8"))
-                artifact_ids = set(collect_native_video_artifact_ids(payload))
-                with self.native_video_lock:
-                    new_native_video_ids = (
-                        artifact_ids - self.processed_native_video_ids
-                    )
-                use_direct_upstream = not bool(new_native_video_ids)
-                keep_ids = new_native_video_ids if new_native_video_ids else set()
-                payload, removed_markers = filter_native_video_markers(
-                    payload,
-                    keep_ids,
-                )
-                if use_direct_upstream:
-                    payload["model"] = self.direct_upstream_model
-                    # The Anthropic-compatible route must preserve Claude Code's
-                    # native cache breakpoints. Replacing them with a synthetic
-                    # primer leaves the growing message/tool history uncached.
-                    removed_cache_breakpoints = 0
-                    added_cache_primer = False
-                else:
-                    removed_cache_breakpoints = 0
-                    added_cache_primer = False
-                forward_body = json.dumps(
-                    payload,
-                    ensure_ascii=False,
-                    separators=(",", ":"),
-                ).encode("utf-8")
-                route_note = (
-                    "TeamRouter Anthropic cache route"
-                    if use_direct_upstream
-                    else (
-                        "TeamRouter native Gemini video route for "
-                        f"{len(new_native_video_ids)} new artifact(s)"
-                    )
-                )
-                if removed_markers:
-                    route_note += (
-                        f"; removed {removed_markers} previously processed "
-                        "native-video marker(s)"
-                    )
-                if added_cache_primer:
-                    route_note += (
-                        "; added stable TeamRouter cache primer"
-                    )
-                if removed_cache_breakpoints:
-                    route_note += (
-                        f"; replaced {removed_cache_breakpoints} upstream "
-                        "cache breakpoint(s)"
-                    )
-                transform_note = (
-                    f"{transform_note}; {route_note}"
-                    if transform_note
-                    else route_note
-                )
-            except Exception:
-                use_direct_upstream = False
-        if (
-            (
-                self.strip_prompt_cache_control
-                or (
-                    self.direct_upstream_url
-                    and not use_direct_upstream
-                )
-            )
+            self.strip_prompt_cache_control
             and forward_body
             and self.command == "POST"
             and self.path.startswith("/v1/messages")
@@ -1053,21 +743,7 @@ class CaptureProxy(BaseHTTPRequestHandler):
         context_recovery = []
         retry_body = forward_body
         retry_transform = None
-        cache_prewarm = None
         try:
-            if (
-                self.teamrouter_cache_primer
-                and self.command == "POST"
-                and self.path.startswith("/v1/messages")
-                and not use_teamrouter_native_video
-                and self.teamrouter_openai_cache
-                and not use_direct_upstream
-            ):
-                cache_prewarm = self._ensure_teamrouter_cache_prewarmed(
-                    forward_body,
-                    forward_headers,
-                    use_direct=use_direct_upstream,
-                )
             max_retries = max(0, self.context_retry_max)
             is_messages_post = self.command == "POST" and self.path.startswith("/v1/messages")
             for attempt in range(max_retries + 1):
@@ -1078,7 +754,6 @@ class CaptureProxy(BaseHTTPRequestHandler):
                 status, reason, headers, body, attempt_error = self._send_upstream(
                     retry_body,
                     attempt_headers,
-                    use_direct=use_direct_upstream,
                 )
                 response_text = decode_body(body).get("body", "")
                 context_match = find_context_overlimit(response_text)
@@ -1104,7 +779,6 @@ class CaptureProxy(BaseHTTPRequestHandler):
             upstream_response_body = response_body
             if (
                 new_native_video_ids
-                and not use_direct_upstream
                 and response_status is not None
                 and 200 <= response_status < 300
             ):
@@ -1159,26 +833,12 @@ class CaptureProxy(BaseHTTPRequestHandler):
             if transform_note:
                 entry["request_transform"] = transform_note
                 entry["forwarded_request"] = decode_body(forward_body)
-            entry["upstream_route"] = (
-                "teamrouter_anthropic"
-                if use_direct_upstream
-                else (
-                    "local_litellm_teamrouter_native_video"
-                    if use_teamrouter_native_video
-                    else (
-                        "local_litellm_teamrouter_openai_cache"
-                        if self.teamrouter_openai_cache
-                        else "local_litellm"
-                    )
-                )
-            )
+            entry["upstream_route"] = "local_litellm"
             if canonical_to_alias:
                 entry["tool_name_aliases"] = canonical_to_alias
             if response_aliases_restored:
                 entry["response_transform"] = "restored exact tool-name aliases"
                 entry["upstream_response"] = decode_body(upstream_response_body)
-            if cache_prewarm:
-                entry["cache_prewarm"] = cache_prewarm
             if len(context_recovery) > 1 or any(item.get("context_overlimit") for item in context_recovery):
                 entry["context_recovery"] = context_recovery
                 if retry_body != forward_body:
@@ -1221,50 +881,8 @@ def main():
         os.environ.get("WEB_META_EVAL_ALIAS_TOOL_NAMES") == "1"
     )
     CaptureProxy.context_retry_max = int(os.environ.get("WEB_META_EVAL_CONTEXT_RETRY_MAX", "0") or "0")
-    CaptureProxy.direct_upstream_url = os.environ.get(
-        "WEB_META_EVAL_TEAMROUTER_DIRECT_URL"
-    )
-    CaptureProxy.direct_upstream_api_key = os.environ.get(
-        "WEB_META_EVAL_TEAMROUTER_DIRECT_API_KEY"
-    )
-    CaptureProxy.direct_upstream_model = os.environ.get(
-        "WEB_META_EVAL_TEAMROUTER_DIRECT_MODEL"
-    )
-    CaptureProxy.teamrouter_openai_cache = (
-        os.environ.get("WEB_META_EVAL_TEAMROUTER_OPENAI_CACHE") == "1"
-    )
-    CaptureProxy.teamrouter_native_video_model = os.environ.get(
-        "WEB_META_EVAL_TEAMROUTER_NATIVE_VIDEO_MODEL"
-    )
-    primer_units = int(
-        os.environ.get(
-            "WEB_META_EVAL_TEAMROUTER_CACHE_PRIMER_UNITS",
-            "0",
-        )
-        or "0"
-    )
-    CaptureProxy.teamrouter_cache_primer = (
-        build_teamrouter_cache_primer(primer_units)
-        if primer_units > 0
-        else None
-    )
-    CaptureProxy.teamrouter_cache_identity = os.environ.get(
-        "WEB_META_EVAL_TEAMROUTER_CACHE_IDENTITY"
-    )
-    cache_state_dir = os.environ.get(
-        "WEB_META_EVAL_TEAMROUTER_CACHE_STATE_DIR"
-    )
-    CaptureProxy.teamrouter_cache_state_dir = (
-        Path(cache_state_dir).resolve()
-        if cache_state_dir
-        else None
-    )
-    CaptureProxy.teamrouter_cache_ttl = int(
-        os.environ.get(
-            "WEB_META_EVAL_TEAMROUTER_CACHE_TTL",
-            "240",
-        )
-        or "240"
+    CaptureProxy.dedup_video_markers = (
+        os.environ.get("WEB_META_EVAL_DEDUP_VIDEO_MARKERS") == "1"
     )
     server = ThreadingHTTPServer((args.listen_host, args.listen_port), CaptureProxy)
 

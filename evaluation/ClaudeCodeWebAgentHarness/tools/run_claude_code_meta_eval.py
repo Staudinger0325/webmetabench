@@ -145,17 +145,6 @@ def make_litellm_backend(provider_name, provider):
         backend["native_video_strategy"] = provider["native_video_strategy"]
     if provider.get("stable_prompt_cache"):
         backend["stable_prompt_cache"] = True
-    if provider.get("teamrouter_openai_cache"):
-        backend["teamrouter_openai_cache"] = True
-        if provider.get("native_video"):
-            backend["litellm_native_video"] = {
-                "model_name": f"{provider_name}__native_video",
-                "model": f"gemini/{provider['model']}",
-                "api_key_env": provider["env"],
-                "api_base": "https://api.teamorouter.com/v1beta",
-            }
-    if provider.get("teamrouter_chat_completions"):
-        backend["teamrouter_chat_completions"] = True
     return backend
 
 
@@ -205,22 +194,6 @@ def write_litellm_config(path, backend):
         model_list[0]["litellm_params"]["extra_body"] = dict(
             backend["litellm"]["extra_body"]
         )
-    native_video_backend = backend.get("litellm_native_video")
-    if native_video_backend:
-        native_entry = {
-            "model_name": native_video_backend["model_name"],
-            "litellm_params": {
-                "model": native_video_backend["model"],
-                "api_key": (
-                    f"os.environ/{native_video_backend['api_key_env']}"
-                ),
-            },
-        }
-        if native_video_backend.get("api_base"):
-            native_entry["litellm_params"]["api_base"] = (
-                native_video_backend["api_base"]
-            )
-        model_list.append(native_entry)
     cfg = {
         "model_list": model_list,
         "litellm_settings": {
@@ -285,60 +258,6 @@ def is_moonshot_litellm_backend(backend):
         backend.get("env_key") == "MOONSHOT_API_KEY"
         or "moonshot.ai" in api_base
         or "kimi-k3" in model
-    )
-
-
-def is_teamorouter_native_gemini_backend(backend):
-    if backend.get("mode") != "litellm":
-        return False
-    litellm_cfg = backend.get("litellm", {})
-    return (
-        backend.get("env_key") == "TEAMOROUTER_API_KEY"
-        and str(litellm_cfg.get("model", "")).startswith("gemini/")
-        and "api.teamorouter.com" in str(litellm_cfg.get("api_base", ""))
-    )
-
-
-def has_teamorouter_native_video_route(backend):
-    if backend.get("mode") != "litellm":
-        return False
-    native_cfg = backend.get("litellm_native_video", {})
-    return (
-        backend.get("env_key") == "TEAMOROUTER_API_KEY"
-        and str(native_cfg.get("model", "")).startswith("gemini/")
-        and "api.teamorouter.com" in str(native_cfg.get("api_base", ""))
-    )
-
-
-def is_teamorouter_gemini_backend(backend):
-    if backend.get("mode") != "litellm":
-        return False
-    litellm_cfg = backend.get("litellm", {})
-    model = str(litellm_cfg.get("model", ""))
-    return (
-        backend.get("env_key") == "TEAMOROUTER_API_KEY"
-        and (
-            model.startswith("gemini/")
-            or model.startswith("openai/gemini-")
-        )
-        and "api.teamorouter.com" in str(litellm_cfg.get("api_base", ""))
-    )
-
-
-def is_teamorouter_cached_gemini_backend(backend):
-    return (
-        is_teamorouter_gemini_backend(backend)
-        and bool(backend.get("teamrouter_openai_cache"))
-    )
-
-
-def is_teamorouter_chat_completions_backend(backend):
-    return (
-        backend.get("mode") == "litellm"
-        and backend.get("env_key") == "TEAMOROUTER_API_KEY"
-        and bool(backend.get("teamrouter_chat_completions"))
-        and "api.teamorouter.com"
-        in str(backend.get("litellm", {}).get("api_base", ""))
     )
 
 
@@ -702,11 +621,8 @@ def run_claude_code(provider_name, backend, sample, run_root, mcp_config_path, a
         thinking_type, reasoning_effort = resolve_reasoning_controls(args, backend)
         reasoning_summary = backend.get("reasoning_summary")
         proxy_port = args.litellm_port
-        teamrouter_cached_gemini = is_teamorouter_cached_gemini_backend(backend)
-        teamrouter_chat_completions = (
-            is_teamorouter_chat_completions_backend(backend)
-        )
-        use_capture_proxy = bool(args.capture_api_io or teamrouter_cached_gemini)
+        openrouter_video = native_video_strategy == "openrouter"
+        use_capture_proxy = bool(args.capture_api_io or openrouter_video)
         upstream_port = (
             getattr(args, "litellm_upstream_port", None)
             or (
@@ -741,6 +657,7 @@ def run_claude_code(provider_name, backend, sample, run_root, mcp_config_path, a
             "bailian_kimi",
             "mimo",
             "dashscope",
+            "openrouter",
             "minimax",
         }:
             litellm_env[
@@ -752,79 +669,16 @@ def run_claude_code(provider_name, backend, sample, run_root, mcp_config_path, a
             litellm_env[
                 "LITELLM_ROUTE_ALL_CHAT_OPENAI_TO_RESPONSES"
             ] = "false"
-        if (
-            is_teamorouter_native_gemini_backend(backend)
-            or has_teamorouter_native_video_route(backend)
-        ):
-            litellm_env["WEB_META_EVAL_TEAMROUTER_GEMINI_CAMELCASE"] = "1"
-        if teamrouter_cached_gemini:
-            litellm_env[
-                "LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES"
-            ] = "true"
-            litellm_env[
-                "LITELLM_ROUTE_ALL_CHAT_OPENAI_TO_RESPONSES"
-            ] = "false"
-        elif teamrouter_chat_completions:
-            litellm_env[
-                "LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES"
-            ] = "true"
-            litellm_env[
-                "WEB_META_EVAL_FORCE_CHAT_COMPLETIONS_FOR_ANTHROPIC_MESSAGES"
-            ] = "1"
-            litellm_env[
-                "LITELLM_ROUTE_ALL_CHAT_OPENAI_TO_RESPONSES"
-            ] = "false"
-            # OpenAI prompt caching requires an identical leading prefix.
-            # Remove Claude Code's volatile billing system block and retain
-            # stable rolling message prefixes before routing to Chat.
-            litellm_env[
-                "WEB_META_EVAL_ENABLE_DASHSCOPE_PROMPT_CACHE"
-            ] = "1"
         litellm_proc = start_litellm_proxy(litellm_config, upstream_port, litellm_log, litellm_env)
         if use_capture_proxy:
             api_io_log = run_root / f"api_io_{provider_name}.jsonl"
             capture_env = env.copy()
             capture_env["WEB_META_EVAL_CONTEXT_RETRY_MAX"] = str(max(0, getattr(args, "context_retry_max", 0)))
-            if is_teamorouter_gemini_backend(backend):
+            if openrouter_video:
+                # Keep tool aliases and the existing once-per-recording policy.
+                # Both text and video now use the same Chat Completions route.
                 capture_env["WEB_META_EVAL_ALIAS_TOOL_NAMES"] = "1"
-            if teamrouter_cached_gemini:
-                capture_env["WEB_META_EVAL_TEAMROUTER_OPENAI_CACHE"] = "1"
-                native_video_backend = backend.get("litellm_native_video")
-                if native_video_backend:
-                    capture_env[
-                        "WEB_META_EVAL_TEAMROUTER_NATIVE_VIDEO_MODEL"
-                    ] = native_video_backend["model_name"]
-                capture_env["WEB_META_EVAL_TEAMROUTER_CACHE_IDENTITY"] = (
-                    backend["model"]
-                )
-                capture_env[
-                    "WEB_META_EVAL_TEAMROUTER_CACHE_PRIMER_UNITS"
-                ] = env.get(
-                    "WEB_META_EVAL_TEAMROUTER_CACHE_PRIMER_UNITS",
-                    "4096",
-                )
-                cache_state_dir = env.get(
-                    "WEB_META_EVAL_TEAMROUTER_CACHE_STATE_DIR"
-                )
-                if not cache_state_dir:
-                    cache_root = (
-                        Path(TASK_TMP_ROOT).resolve().parent
-                        if TASK_TMP_ROOT
-                        else run_root.parent
-                    )
-                    cache_state_dir = str(
-                        cache_root / "teamrouter-cache-state"
-                    )
-                capture_env[
-                    "WEB_META_EVAL_TEAMROUTER_CACHE_STATE_DIR"
-                ] = cache_state_dir
-                capture_env[
-                    "WEB_META_EVAL_TEAMROUTER_CACHE_TTL"
-                ] = env.get(
-                    "WEB_META_EVAL_TEAMROUTER_CACHE_TTL",
-                    "240",
-                )
-            elif is_teamorouter_native_gemini_backend(backend):
+                capture_env["WEB_META_EVAL_DEDUP_VIDEO_MARKERS"] = "1"
                 capture_env["WEB_META_EVAL_STRIP_PROMPT_CACHE_CONTROL"] = "1"
             capture_proc = start_capture_proxy(proxy_port, upstream_port, api_io_log, capture_env)
         model_for_claude_code = backend["litellm"]["model_name"]
