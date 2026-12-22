@@ -1,189 +1,122 @@
 # WebMetaBench
 
-WebMetaBench is a benchmark for black-box testing of complex interactive web applications. Given a project's English checklist, a model autonomously browses the website, performs interactions, and collects visual evidence to report behaviors that do not meet the requirements. The dataset supports both the evaluation of browser agents and research on multimodal meta-evaluation of generated web applications.
+WebMetaBench evaluates browser agents on **black-box testing of complex interactive web applications**. Given an English checklist and a single running website, the agent decides where to navigate, what to try, and which visual evidence to collect. It then reports behavior that violates the requirements.
 
-## Release Contents
+The benchmark contains [120 single-defect samples](dataset/single_defect.json) and [19 multi-defect samples](dataset/multi_defect.json). The latter list the single defects combined in each project. Agents receive the [task prompts](dataset/prompts/), **not** the original website, [gold answers](dataset/annotations/), or reference recordings.
 
-WebMetaBench contains **120 single-defect samples and 19 multi-defect samples**. Sample information is provided in `dataset/single_defect.json` and `dataset/multi_defect.json`. The latter also identifies the single-defect samples combined to form each multi-defect sample.
+## Data
 
-In addition, `dataset/prompts` provides the evaluation input for each sample, including the complete checklist, while `dataset/annotations` provides the corresponding gold answers in English.
+| GitHub release | Download | Use |
+|---|---:|---|
+| [Prebuilt websites](https://github.com/Staudinger0325/webmetabench/releases/tag/dataset-v1) | 5.62 GB | Recommended for browser evaluation. No frontend build required. |
+| [Source snapshots](https://github.com/Staudinger0325/webmetabench/releases/tag/sources-v1) | 7.14 GB | Rebuild the original and modified websites. |
+| [Reference videos](https://github.com/Staudinger0325/webmetabench/releases/tag/gold-videos-v1) | 179 MB | Evaluate visual understanding without live exploration. |
 
-We provide both prebuilt web artifacts and source snapshots of the original and modified versions of each sample, allowing users to install dependencies and build from source. Source packages include project code, build configurations, lockfiles, and assets, but exclude Git history, installed dependencies, local caches, and private environment variables. Chinese content native to the projects is preserved; annotations and metadata added by the dataset are in English.
+See [project sources](dataset/provenance.json), [build recipes](dataset/build_recipes.json), and [third-party notices](THIRD_PARTY_NOTICES.md). Run all commands from the repository root.
 
-## Directory Structure
+## Preview a sample
 
-```text
-dataset/
-  single_defect.json     # Single-defect samples and web version mappings
-  multi_defect.json      # Multi-defect samples and web version mappings
-  prompts/              # Model-facing English prompts with complete checklists
-  annotations/          # Gold answers for scoring only; do not expose to evaluated agents
-  gold_videos.json       # Gold video archive URL and per-sample file index
-  provenance.json       # Project origins and download URLs for static and source packages
-  build_recipes.json    # Working directories, install/build commands, and output directories
-scripts/
-  download_projects.py
-  build_sources.py
-  build_image.py
-  serve.py
-  install_runtime.sh
-docker/
-  Dockerfile.projects
-  Dockerfile.runtime
-```
-
-## Quick Start
-
-Python 3.10+ and `curl` are required. Building container images also requires a working Docker installation.
+Use Python 3.10+ and `curl`. Open `http://127.0.0.1:8080/` after starting the server. Use `--variant gold` to inspect the original separately.
 
 ```bash
 git clone https://github.com/Staudinger0325/webmetabench.git
 cd webmetabench
-python3 scripts/download_projects.py --all
-```
-
-To try a single project, download it by its project ID:
-
-```bash
 python3 scripts/download_projects.py --project martinlaxenaire__portfolio-2025
+python3 scripts/serve.py --sample martinlaxenaire__portfolio-2025__defect_01__requirements_v1 --variant defect --port 8080
 ```
 
-### Install Dependencies and Rebuild from Source
+Stop the preview before evaluation. The runner starts a server for each task from `projects/`. For a full run, download all prebuilt websites once with `python3 scripts/download_projects.py --all`.
 
-Source code is packaged separately for each project and downloaded independently of the static artifacts:
+## Run an evaluation
+
+[The runner](evaluation/bench.py) uses a Playwright-based MCP server for browser interaction, screenshots, and recording. We provide the adapters, not installed CLI binaries or credentials. Supply only the API key needed by each run.
+
+| Model argument | Authentication |
+|---|---|
+| `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | Codex CLI login |
+| `opus`, `gemini` | Teamorouter: `TEAMOROUTER_API_KEY` |
+| `qwen`, `kimi` | Alibaba Cloud Model Studio: `DASHSCOPE_API_KEY` |
+| `seed` | Volcengine: `ARK_API_KEY`; set `WEB_META_SEED_2_1_PRO_MODEL` for a custom endpoint ID |
+| `mimo`, `minimax` | Xiaomi: `MIMO_API_KEY`; MiniMax: `MINIMAX_API_KEY` |
+
+### Claude Code on Linux
+
+Build the evaluation image independently of the websites. This example runs one sample using software rendering. The host kernel and container policy must allow Landlock and per-task UID/GID changes.
 
 ```bash
-# Download all original, single-defect, and multi-defect source versions
-python3 scripts/download_projects.py --all --kind sources
-
-# Or download the source code for a single project
-python3 scripts/download_projects.py --project martinlaxenaire__portfolio-2025 --kind sources
-
-# Build the modified version of a sample into its corresponding projects/ directory
-python3 scripts/build_sources.py \
-  --sample martinlaxenaire__portfolio-2025__defect_01__requirements_v1 \
-  --variant defect
+docker build -f evaluation/Dockerfile --build-arg CLAUDE_CODE_VERSION=2.1.218 -t webmetabench-eval:local evaluation
+mkdir -p evaluation/outputs
+docker run --rm --init --shm-size=2g -e DASHSCOPE_API_KEY \
+  -v "$PWD/dataset:/bench/dataset:ro" -v "$PWD/projects:/bench/projects:ro" \
+  -v "$PWD/evaluation/outputs:/bench/evaluation/outputs" \
+  webmetabench-eval:local run --task single --model qwen --name qwen-demo \
+  --sample-id martinlaxenaire__portfolio-2025__defect_01__requirements_v1 \
+  --concurrency 1 --gpu-mode swiftshader
 ```
 
-Replace `--variant defect` with `--variant gold` to build the unmodified original version, or with `--variant both` to build both versions. The same command supports multi-defect samples. To build all versions in a batch:
+### Codex CLI and local scoring
+
+Use Python 3.11 for evaluation and scoring. Browser runs also need Node.js 22, Chrome or Chromium, FFmpeg, and ffprobe. Set `WEB_EVAL_CHROME` to the browser executable. Install the [Codex CLI](https://developers.openai.com/codex/cli/) separately and record its version.
 
 ```bash
-python3 scripts/build_sources.py --all --variant both
+python3.11 -m venv evaluation/.venv
+source evaluation/.venv/bin/activate
+python -m pip install -r evaluation/requirements.txt
+
+# Browser runs only. The login step is for GPT, not third-party models.
+npm install --prefix evaluation/ClaudeCodeWebAgentHarness --ignore-scripts
+bash evaluation/CodexProEval/scripts/setup.sh
+bash evaluation/CodexProEval/scripts/login.sh
+python evaluation/bench.py run --task single --model gpt-5.6-sol --effort max \
+  --name sol-max --concurrency 2 --gpu-mode metal
 ```
 
-To overwrite existing build artifacts, explicitly add `--replace` to the command.
+The example uses Metal on macOS. Record the browser version and rendering mode when comparing runs. Resume with the same command and run name. Use a new name when changing the model, sample set, or configuration.
 
-Before building from source, install Node.js 22, version 22.12 or later within the 22.x series, which includes npm. The build script installs dependencies and generates web artifacts according to each project's configuration; there is no need to install pnpm or Yarn manually. Static HTML projects do not require compilation: the script simply copies their pages and assets.
+- **Multiple defects:** replace `--task single` with `--task multi`. A requirement can contain more than one defect.
+- **Harness comparison:** keep the model and checklist fixed. For third-party models, compare `--harness codex-clean` with `--harness codex-enhanced`. The latter adds evaluation instructions and conditional recovery after premature stops. It is not the default Codex behavior.
+- **Reference video:** use the recordings below instead of a live browser session.
 
-### Build a Single Combined Image
+### Reference video evaluation
 
-Due to resource constraints, our experiments deployed the evaluation environment using one combined image. After downloading all resources, run:
-
-```bash
-python3 scripts/build_image.py --all --tag webmetabench-projects:local
-```
-
-This image contains the web resources and a static server. Updating the agent harness does not require repackaging these resources.
-
-The image contains all projects, but each server instance exposes only one version of a selected sample. The following example deploys a single-defect sample:
-
-```bash
-docker run --rm --name webmetabench-page \
-  --read-only --cap-drop=ALL --security-opt=no-new-privileges \
-  -p 127.0.0.1:8080:8080 \
-  webmetabench-projects:local \
-  --sample martinlaxenaire__portfolio-2025__defect_01__requirements_v1 \
-  --variant defect
-```
-
-Open `http://127.0.0.1:8080/` in your browser. Replace `--variant defect` with `--variant gold` to deploy the corresponding original version.
-
-Multiple concurrent instances can share the same image, each selecting a sample and mapping a different port.
-
-### Build Separate Smaller Images
-
-We also support building a separate, smaller image for each sample:
-
-```bash
-# A smaller image containing only the original and modified versions of one sample
-python3 scripts/build_image.py \
-  --sample martinlaxenaire__portfolio-2025__defect_01__requirements_v1 \
-  --tag webmetabench-sample:local
-```
-
-## Gold Video Evidence
-
-We provide 120 reference recordings, one for each single-defect sample, in the [gold-videos-v1 release](https://github.com/Staudinger0325/webmetabench/releases/tag/gold-videos-v1). The recordings are distributed as originally recorded, without re-encoding. These are recordings of the defective versions demonstrating the annotated behaviors, not recordings of the unmodified `gold` versions.
-
-`dataset/gold_videos.json` maps each sample ID to its video file within the archive. Download and extract all recordings with:
+Each recording shows the **modified** website. The runner pairs [each video](dataset/gold_videos.json) with its [recorded actions](dataset/gold_video_actions.json). No website download is needed.
 
 ```bash
 mkdir -p downloads
-curl --fail --location --continue-at - \
-  https://github.com/Staudinger0325/webmetabench/releases/download/gold-videos-v1/webmetabench-gold-videos-v1.tar.gz \
-  --output downloads/webmetabench-gold-videos-v1.tar.gz
-tar -xzf downloads/webmetabench-gold-videos-v1.tar.gz -C downloads
+curl -fL -C - https://github.com/Staudinger0325/webmetabench/releases/download/gold-videos-v1/webmetabench-gold-videos-v1.tar.gz \
+  -o downloads/gold-videos.tar.gz
+tar -xzf downloads/gold-videos.tar.gz -C downloads
+python evaluation/bench.py run --task gold-video --model gpt-5.6-sol --effort max --name sol-video --concurrency 2
 ```
 
-The videos will be available at `downloads/gold_videos/<sample_id>.mp4`. They are reference evidence and should not be supplied to agents in the standard black-box evaluation.
+GPT and Opus receive individual frames targeting 16 fps, capped at 96 frames per clip. Native video sampling depends on the provider. For MiMo, MiniMax, and Gemini, `--task gold-video-16fps` runs a separate frame-based experiment. Report it separately from native video results.
 
-This release contains single-defect recordings only. For multi-defect samples, `dataset/multi_defect.json` identifies the constituent single-defect samples; their recordings are not separate evidence captured from the combined multi-defect versions.
+## Score saved reports
 
-## Agent Harnesses and Runtime Dependencies: User Installation
-
-This repository does not distribute the installed agent harnesses used in our experiments. Users can download their preferred versions and use those installations to run evaluations or build runtime images.
-
-### Direct Installation
-
-First, install Node.js 22+, npm, and Python 3.10+. On Debian/Ubuntu, install the browser, video-processing tools, and basic fonts:
+Use the same run name and set `DASHSCOPE_API_KEY` for the Qwen 3.7 Flash judge. Scoring reads the final reports, not the agents' intermediate reasoning.
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y chromium ffmpeg python3-venv fonts-liberation fonts-noto-cjk
+python evaluation/bench.py judge --name sol-max --provider qwen37_flash --concurrency 16
 ```
 
-Then install the CLIs and libraries for model API calls and browser automation:
+The [judge prompts](evaluation/Judge/) distinguish browser testing, video evaluation, and multi-defect matching. Single-defect runs report accuracy. Multi-defect runs report Dice and recall averaged over samples, plus micro averages. Missing reports stop scoring unless you pass `--count-missing` to count them as misses. Results are written to `evaluation/outputs/<name>/scoring/<provider>/scores.json`.
+
+## Optional: rebuild or package websites
+
+To rebuild from source, use Node.js 22.12 or later in the 22.x series and npm. The recipes handle project-specific package managers. Use `--sample <id>` instead of `--all` for one build; add `--replace` only to overwrite existing artifacts.
 
 ```bash
-bash scripts/install_runtime.sh
+python3 scripts/download_projects.py --all --kind sources
+python3 scripts/build_sources.py --all --variant both
 ```
 
-The script is equivalent to running the following commands under `.runtime/`, which is ignored by this repository:
+For standalone deployment, build **one combined image** or, if your environment supports per-sample deployment, **smaller individual images**. Both contain only web assets and a static server. Each server exposes one selected version. Updating the agent harness does not require rebuilding these images.
 
 ```bash
-python3 -m venv .runtime/python
-.runtime/python/bin/pip install --upgrade pip
-.runtime/python/bin/pip install litellm openai tqdm
-npm install --prefix .runtime/node --no-save \
-  @anthropic-ai/claude-code@latest @openai/codex@latest \
-  playwright-core@latest @modelcontextprotocol/sdk@latest zod@latest
+python3 scripts/build_image.py --all --tag webmetabench-projects:local
+# Alternatively, package one sample:
+python3 scripts/build_image.py --sample martinlaxenaire__portfolio-2025__defect_01__requirements_v1 --tag webmetabench-sample:local
+docker run --rm --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+  -p 127.0.0.1:8080:8080 webmetabench-sample:local \
+  --sample martinlaxenaire__portfolio-2025__defect_01__requirements_v1 --variant defect
 ```
-
-Alternatively, follow the [official Claude Code installation guide](https://code.claude.com/docs/en/setup) or the [official Codex CLI documentation](https://developers.openai.com/codex/cli/) to install them yourself.
-
-To specify versions:
-
-```bash
-CLAUDE_CODE_VERSION=latest CODEX_VERSION=latest \
-LITELLM_VERSION=latest PLAYWRIGHT_VERSION=latest \
-bash scripts/install_runtime.sh
-```
-
-Replace `latest` with explicit version numbers to pin dependencies.
-
-### Build a Runtime Image
-
-```bash
-docker build -f docker/Dockerfile.runtime \
-  --build-arg CLAUDE_CODE_VERSION=latest \
-  --build-arg CODEX_VERSION=latest \
-  --build-arg LITELLM_VERSION=latest \
-  --build-arg PLAYWRIGHT_VERSION=latest \
-  -t webmetabench-runtime:local .
-```
-
-This Dockerfile downloads the CLIs, Chromium, FFmpeg, LiteLLM, and other dependencies when users build the image.
-
-## Dataset Updates and Scoring Data
-
-The judge prompts used in our experiments are provided in the paper. Given the straightforward judging procedure, we have omitted this component from the repository; users can configure their own judge service. Our prompts achieve high judging accuracy, although occasional errors remain. Using models with stronger general reasoning capabilities may further improve accuracy.
