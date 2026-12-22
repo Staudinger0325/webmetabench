@@ -91,7 +91,7 @@ tar -xzf downloads/gold-videos.tar.gz -C downloads
 python evaluation/bench.py run --task gold-video --model gpt-5.6-sol --effort max --name sol-video --concurrency 2
 ```
 
-Gemini receives an MP4 via OpenRouter Chat Completions. GPT and Opus receive individual frames targeting 16 fps, capped at 96 frames per clip. Native video sampling depends on the provider. For MiMo, MiniMax, and Gemini, `--task gold-video-16fps` runs a separate frame-based experiment. Report it separately from native video results.
+Gemini receives an MP4 via OpenRouter Chat Completions. GPT and Opus receive individual frames targeting 16 fps, capped at 96 frames per clip. Native video sampling depends on the provider.
 
 ## Score saved reports
 
