@@ -95,7 +95,16 @@ Gemini receives an MP4 via OpenRouter Chat Completions. GPT and Opus receive ind
 
 ## Score saved reports
 
-Use the same run name and set `DASHSCOPE_API_KEY` for the Qwen 3.7 Flash judge. Scoring reads the final reports, not the agents' intermediate reasoning.
+We support four lightweight judge models. All four apply the same task-specific rubric to the agent's final report, not its intermediate reasoning.
+
+| Judge model | `--provider` | Authentication |
+|---|---|---|
+| Qwen 3.7 Flash (default) | `qwen37_flash` | `DASHSCOPE_API_KEY` |
+| GPT-5.6 Terra | `gpt56_terra` | Codex CLI login |
+| Doubao Seed 2.0 Lite | `doubao_seed_2_0_lite` | `ARK_API_KEY` |
+| DeepSeek V4 Flash | `deepseek_v4_flash` | `DEEPSEEK_API_KEY` |
+
+Use the original run name and select a judge with `--provider`:
 
 ```bash
 python evaluation/bench.py judge --name sol-max --provider qwen37_flash --concurrency 16
@@ -105,14 +114,16 @@ The [judge prompts](evaluation/Judge/) distinguish browser testing, video evalua
 
 ## Optional: rebuild or package websites
 
-To rebuild from source, use Node.js 22.12 or later in the 22.x series and npm. The recipes handle project-specific package managers. Use `--sample <id>` instead of `--all` for one build; add `--replace` only to overwrite existing artifacts.
+Rebuilding requires Node.js 22.x (22.12 or later) and npm. Use `--sample <id>` for one sample or `--all` for the full dataset. Add `--replace` to overwrite existing builds.
 
 ```bash
 python3 scripts/download_projects.py --all --kind sources
 python3 scripts/build_sources.py --all --variant both
 ```
 
-For standalone deployment, build **one combined image** or, if your environment supports per-sample deployment, **smaller individual images**. Both contain only web assets and a static server. Each server exposes one selected version. Updating the agent harness does not require rebuilding these images.
+For Docker deployment, we package all projects in **one shared image**. Each task serves only its assigned build on a separate port, keeping reference versions, other samples, and gold answers outside the served directory. Agents get only the `web_eval` browser tools, not shell or file-reading tools. The Linux Claude Code runner also restricts filesystem access using per-task user IDs and Landlock.
+
+With sufficient resources, you can build **one image per sample** for stronger isolation.
 
 ```bash
 python3 scripts/build_image.py --all --tag webmetabench-projects:local
