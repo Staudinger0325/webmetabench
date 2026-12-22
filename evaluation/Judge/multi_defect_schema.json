@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "gold_answer_count",
+    "matched_gold_answer_count",
+    "missed_gold_answer_count",
+    "wrong_answer_count",
+    "dice_numerator",
+    "dice_denominator",
+    "dice_score",
+    "gold_results",
+    "model_claims"
+  ],
+  "properties": {
+    "gold_answer_count": {"type": "integer", "minimum": 0},
+    "matched_gold_answer_count": {"type": "integer", "minimum": 0},
+    "missed_gold_answer_count": {"type": "integer", "minimum": 0},
+    "wrong_answer_count": {"type": "integer", "minimum": 0},
+    "dice_numerator": {"type": "integer", "minimum": 0},
+    "dice_denominator": {"type": "integer", "minimum": 0},
+    "dice_score": {"type": "number", "minimum": 0, "maximum": 1},
+    "gold_results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["gold_answer_id", "checklist_id", "target_relation", "matched_model_claim_ids", "rationale"],
+        "properties": {
+          "gold_answer_id": {"type": "string"},
+          "checklist_id": {"type": "string"},
+          "target_relation": {"enum": ["MATCH", "BLOCKED", "DIFFERENT", "NO_FINDING"]},
+          "matched_model_claim_ids": {"type": "array", "items": {"type": "string"}},
+          "rationale": {"type": "string"}
+        }
+      }
+    },
+    "model_claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["model_claim_id", "checklist_id", "claim", "classification", "matched_gold_answer_ids", "rationale"],
+        "properties": {
+          "model_claim_id": {"type": "string"},
+          "checklist_id": {"type": ["string", "null"]},
+          "claim": {"type": "string"},
+          "classification": {"enum": ["MATCHED_GOLD", "FALSE_POSITIVE", "DUPLICATE", "NON_SCORING"]},
+          "matched_gold_answer_ids": {"type": "array", "items": {"type": "string"}},
+          "rationale": {"type": "string"}
+        }
+      }
+    }
+  }
+}

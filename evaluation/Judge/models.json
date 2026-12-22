@@ -1,0 +1,33 @@
+{
+  "qwen37_flash": {
+    "kind": "openai_chat",
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "api_key_env": ["DASHSCOPE_API_KEY"],
+    "model": "qwen3.7-flash",
+    "default_concurrency": 16,
+    "max_tokens": 4096
+  },
+  "gpt56_terra": {
+    "kind": "codex_cli",
+    "model": "gpt-5.6-terra",
+    "default_concurrency": 4,
+    "timeout_seconds": 3600
+  },
+  "doubao_seed_2_0_lite": {
+    "kind": "openai_chat",
+    "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+    "api_key_env": ["ARK_API_KEY"],
+    "model": "doubao-seed-2-0-lite-260215",
+    "default_concurrency": 16,
+    "max_tokens": 4096
+  },
+  "deepseek_v4_flash": {
+    "kind": "openai_chat",
+    "base_url": "https://api.deepseek.com",
+    "api_key_env": ["DEEPSEEK_API_KEY"],
+    "model": "deepseek-v4-flash",
+    "default_concurrency": 16,
+    "max_tokens": 4096
+  }
+}
+

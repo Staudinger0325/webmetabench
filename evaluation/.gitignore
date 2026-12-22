@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env*
+.secrets/
+node_modules/
+*.log
+outputs/
+**/.state/
+**/AgentRuns/
+**/runs/
+**/results/
+*.pem
+*.key
+auth.json
+.DS_Store

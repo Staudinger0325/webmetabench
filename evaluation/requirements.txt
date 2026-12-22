@@ -1,0 +1,8 @@
+# Evaluation environment: Python 3.11
+openai==2.48.0
+litellm[proxy]==1.93.0
+prisma==0.15.0
+tqdm>=4.69.0,<5
+requests>=2.31,<3
+urllib3>=2,<3
+websocket-client>=1.8,<2

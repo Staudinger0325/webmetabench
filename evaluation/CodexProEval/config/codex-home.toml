@@ -1,0 +1,44 @@
+model = "gpt-5.6-sol"
+model_reasoning_effort = "max"
+model_reasoning_summary = "detailed"
+service_tier = "fast"
+personality = "none"
+default_permissions = "eval-isolated"
+approval_policy = "never"
+cli_auth_credentials_store = "file"
+check_for_update_on_startup = false
+project_doc_max_bytes = 0
+project_root_markers = [".codex-eval-root"]
+show_raw_agent_reasoning = true
+
+[permissions.eval-isolated]
+description = "Black-box evaluation with no access to project sources or other samples."
+
+[permissions.eval-isolated.filesystem]
+":minimal" = "read"
+
+[permissions.eval-isolated.filesystem.":workspace_roots"]
+"." = "read"
+
+[permissions.eval-isolated.network]
+enabled = false
+
+[tools]
+web_search = false
+view_image = false
+
+[features]
+fast_mode = true
+apps = false
+memories = false
+multi_agent = false
+personality = false
+plugins = false
+remote_plugin = false
+
+[memories]
+generate_memories = false
+use_memories = false
+
+[shell_environment_policy]
+inherit = "core"
