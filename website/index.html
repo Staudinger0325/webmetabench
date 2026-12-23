@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebMetaBench: Towards Interactive Web Testing as Multimodal Meta-Evaluation</title>
+  <meta name="description" content="Can an agent test an interactive website against its requirements? Explore 139 benchmark instances, six playable examples and results for ten models.">
+  <meta name="theme-color" content="#18191a">
+  <meta property="og:title" content="WebMetaBench">
+  <meta property="og:description" content="Towards Interactive Web Testing as Multimodal Meta-Evaluation">
+  <meta property="og:image" content="https://staudinger0325.github.io/webmetabench/media/lighting.jpg">
+  <link rel="icon" type="image/png" href="media/webmetabench.png">
+  <link rel="stylesheet" href="stylesheet.css">
+  <script src="page.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="#WebMetaBench">WebMetaBench</a>
+    <button id="menu" aria-controls="nav" aria-expanded="false" type="button">Menu <span aria-hidden="true"></span></button>
+    <nav id="nav" aria-label="Paper sections">
+      <a href="#Abstract">Abstract</a>
+      <a href="#Overview">Overview</a>
+      <a href="#Leaderboard">Leaderboard</a>
+      <div class="dropdown">
+        <a href="#Examples">Examples <span aria-hidden="true"></span></a>
+        <div class="dropdown-content">
+          <a href="#lighting">Rendering Dynamics</a>
+          <a href="#globe">Spatial Motion</a>
+          <a href="#reveal">Visibility Progression</a>
+          <a href="#drawing">Input Response</a>
+          <a href="#sand">Rule Evolution</a>
+          <a href="#potions">Process State</a>
+        </div>
+      </div>
+      <a href="#CaseStudy">Case Study</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="jumbotron" id="WebMetaBench" aria-labelledby="paper-title">
+      <div class="container">
+        <h1 class="jumbotron-heading" id="paper-title">
+          <span class="wordmark"><img width="98" height="97" src="media/webmetabench.png" alt="">Web<span>Meta</span>Bench</span>
+          <span class="subtitle">Towards Interactive Web Testing as Multimodal Meta-Evaluation</span>
+        </h1>
+        <p class="authors">
+          <span><a href="https://staudinger0325.github.io/">Rongjin Li</a><sup>1</sup>,</span>
+          <span>Yuanxin Liu<sup>2</sup>,</span>
+          <span>Linli Yao<sup>2</sup>,</span>
+          <span>Xu Sun<sup>2</sup>,</span>
+          <span>Xiao-Hui Li<sup>3</sup>,</span>
+          <span>Haoli Bai<sup>4</sup></span>
+        </p>
+        <p class="affiliations">
+          <span><sup>1</sup> Beijing University of Posts and Telecommunications, CN</span>
+          <span><sup>2</sup> Peking University, CN</span><br>
+          <span><sup>3</sup> Huawei Technologies Ltd., CN</span>
+          <span><sup>4</sup> Huawei Technologies Ltd., HK</span>
+        </p>
+        <div class="paper-links">
+          <a class="paper-btn" id="paper" aria-disabled="true" title="arXiv link coming soon">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2.5 20 21.5M18.8 3 4.5 21" fill="none" stroke="#b11b22" stroke-width="2.6" stroke-linecap="round"/><path d="m8 2 9 12-6.6 8" fill="none" stroke="#666" stroke-width="1.6" stroke-linecap="round"/></svg>
+            Paper <small>soon</small>
+          </a>
+          <a class="paper-btn" href="https://huggingface.co/datasets/Staudinger/WebMetaBench" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="#ffe39b" stroke="#8c5c12" stroke-width="1.5"><path d="M3 5v14c0 4 18 4 18 0V5"/><ellipse cx="12" cy="5" rx="9" ry="3"/><path fill="none" d="M3 10c0 4 18 4 18 0M3 15c0 4 18 4 18 0"/></svg>
+            Dataset
+          </a>
+          <a class="paper-btn" href="https://github.com/Staudinger0325/webmetabench" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#202124" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.82-.26.82-.58v-2.27c-3.34.73-4.04-1.41-4.04-1.41-.55-1.38-1.33-1.75-1.33-1.75-1.08-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.13-.31-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.57 11.57 0 0 1 6 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.65.25 2.87.12 3.18.77.84 1.23 1.91 1.23 3.22 0 4.61-2.8 5.63-5.48 5.93.43.37.81 1.1.81 2.23v3.35c0 .32.22.69.83.57A12 12 0 0 0 12 .5Z"/></svg>
+            Code
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <div class="teasers" aria-label="Six defect categories">
+      <div class="video-grid">
+        <a class="video-teaser-container lighting" href="#lighting">
+          <video class="video-teaser" playsinline muted loop autoplay preload="metadata" width="1280" height="720" aria-hidden="true" poster="media/lighting.jpg" src="media/lighting.mp4"></video>
+          <span class="hover-overlay"><span class="text-container">Rendering Dynamics</span></span>
+        </a>
+        <a class="video-teaser-container globe" href="#globe">
+          <video class="video-teaser" playsinline muted loop autoplay preload="metadata" width="1280" height="720" aria-hidden="true" poster="media/globe.jpg" src="media/globe.mp4"></video>
+          <span class="hover-overlay"><span class="text-container">Spatial Motion</span></span>
+        </a>
+        <a class="video-teaser-container reveal" href="#reveal">
+          <video class="video-teaser" playsinline muted loop autoplay preload="metadata" width="1280" height="720" aria-hidden="true" poster="media/reveal.jpg" src="media/reveal.mp4"></video>
+          <span class="hover-overlay"><span class="text-container">Visibility Progression</span></span>
+        </a>
+        <a class="video-teaser-container drawing" href="#drawing">
+          <video class="video-teaser" playsinline muted loop autoplay preload="metadata" width="1280" height="720" aria-hidden="true" poster="media/drawing.jpg" src="media/drawing.mp4"></video>
+          <span class="hover-overlay"><span class="text-container">Input Response</span></span>
+        </a>
+        <a class="video-teaser-container sand" href="#sand">
+          <video class="video-teaser" playsinline muted loop autoplay preload="metadata" width="1280" height="720" aria-hidden="true" poster="media/sand.jpg" src="media/sand.mp4"></video>
+          <span class="hover-overlay"><span class="text-container">Rule Evolution</span></span>
+        </a>
+        <a class="video-teaser-container potions" href="#potions">
+          <video class="video-teaser" playsinline muted loop autoplay preload="metadata" width="1280" height="720" aria-hidden="true" poster="media/potions.jpg" src="media/potions.mp4"></video>
+          <span class="hover-overlay"><span class="text-container">Process State</span></span>
+        </a>
+      </div>
+      <div class="teaser-caption"><span>Choose a video to compare the two live websites.</span><button id="motion" type="button" aria-pressed="false">Pause previews</button></div>
+    </div>
+
+    <section class="section" id="Abstract">
+      <div class="container reading">
+        <h2>Abstract</h2>
+        <p>Contemporary web development agents can build sophisticated websites with rich interactions, compelling visual effects, and polished aesthetics. However, these advances also make reliable evaluation of agent-generated websites increasingly challenging. Existing evaluation methods largely rely on predefined programmatic checks or static screenshots, limiting their ability to assess diverse, open-ended web development requirements, such as motion effects, animations, and interactive responses.</p>
+        <p>Addressing these limitations calls for agentic evaluators that can adapt their testing to each requirement, acquire diagnostic video evidence, and reason about the observed dynamics. To assess the reliability of such evaluators on defects requiring temporal visual observation, we introduce <strong>WebMetaBench</strong>, an interactive black-box benchmark for multimodal meta-evaluation of web development agents. It contains 120 single-defect and 19 multi-defect instances, with a gold-video setting that decouples active testing from video understanding and enables fine-grained evaluation of judge reliability.</p>
+        <p>We further propose a three-stage failure paradigm consisting of requirement coverage, evidence acquisition, and video reasoning for fine-grained diagnosis of agent capabilities. Our experiments reveal substantial limitations in current models, with the best model achieving only <strong>25.8% accuracy</strong> on single-defect instances and <strong>26.9% defect recall</strong> in the multi-defect setting. WebMetaBench exposes critical limitations in both active testing and video understanding, providing a foundation for developing reliable judges for complex web development.</p>
+      </div>
+    </section>
+
+    <section class="section" id="Overview">
+      <div class="container">
+        <h2>Overview</h2>
+        <p class="intro">Each agent receives a checklist and <strong>one running website</strong>. It never sees the original version, the source code, or the answer. Across 42 real projects, a missed defect can be traced to three different stages.</p>
+        <ol class="stages">
+          <li><b>Requirement coverage</b>Did the agent reach the part of the website where the requirement applies?</li>
+          <li><b>Evidence acquisition</b>Did it perform the right interaction and capture the critical moment?</li>
+          <li><b>Video reasoning</b>Could it recognize and report the violation visible in the recording?</li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section" id="Leaderboard">
+      <div class="container">
+        <h2>WebMetaBench Leaderboard</h2>
+        <p class="intro">GPT-5.6 Sol identifies <strong>25.8%</strong> of single defects in live testing. Given the diagnostic video and recorded actions, it identifies <strong>60.8%</strong>.</p>
+        <div class="switch" role="group" aria-label="Experiment">
+          <button type="button" aria-controls="result-single" aria-pressed="true">Single defect</button>
+          <button type="button" aria-controls="result-multiple" aria-pressed="false">Multiple defects</button>
+          <button type="button" aria-controls="result-video" aria-pressed="false">Gold video</button>
+        </div>
+      <section id="result-single" class="result" aria-label="Single defect">
+        <p class="table-caption">Accuracy on 120 interactive tests, in percent. An agent must identify the annotated defect and may make at most four additional defect claims.</p>
+        <div class="table-container" tabindex="0" role="region" aria-label="Scroll single defect results">
+          <table class="single">
+            <thead><tr><th scope="col">Model</th><th scope="col">Harness</th><th scope="col">Overall</th><th scope="col"><abbr title="Rendering Dynamics">RD</abbr></th><th scope="col"><abbr title="Spatial Motion">SM</abbr></th><th scope="col"><abbr title="Input Response">IR</abbr></th><th scope="col"><abbr title="Visibility Progression">VP</abbr></th><th scope="col"><abbr title="Process State">PS</abbr></th><th scope="col"><abbr title="Rule Evolution">RE</abbr></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">GPT-5.6 Sol</th><td>Codex</td><td class="primary"><strong>25.8</strong></td><td>12.0</td><td><strong>28.0</strong></td><td><strong>40.0</strong></td><td>15.0</td><td><strong>26.7</strong></td><td><strong>40.0</strong></td></tr>
+              <tr><th scope="row">GPT-5.6 Terra</th><td>Codex</td><td class="primary">20.0</td><td>4.0</td><td>24.0</td><td>35.0</td><td><strong>20.0</strong></td><td>13.3</td><td>26.7</td></tr>
+              <tr><th scope="row">Claude Opus 5</th><td>Claude Code</td><td class="primary">18.3</td><td><strong>20.0</strong></td><td>4.0</td><td><strong>40.0</strong></td><td>10.0</td><td>20.0</td><td>20.0</td></tr>
+              <tr><th scope="row">GPT-5.6 Luna</th><td>Codex</td><td class="primary">17.5</td><td>12.0</td><td>12.0</td><td><strong>40.0</strong></td><td>10.0</td><td>20.0</td><td>13.3</td></tr>
+              <tr><th scope="row">Seed2.1 Pro</th><td>Claude Code</td><td class="primary">4.2</td><td>0.0</td><td>8.0</td><td>5.0</td><td>10.0</td><td>0.0</td><td>0.0</td></tr>
+              <tr><th scope="row">MiniMax M3</th><td>Claude Code</td><td class="primary">4.2</td><td>0.0</td><td>0.0</td><td>10.0</td><td>10.0</td><td>0.0</td><td>6.7</td></tr>
+              <tr><th scope="row">MiMo-V2.5</th><td>Claude Code</td><td class="primary">2.5</td><td>0.0</td><td>4.0</td><td>5.0</td><td>5.0</td><td>0.0</td><td>0.0</td></tr>
+              <tr><th scope="row">Kimi K2.6</th><td>Claude Code</td><td class="primary">1.7</td><td>0.0</td><td>0.0</td><td>5.0</td><td>5.0</td><td>0.0</td><td>0.0</td></tr>
+              <tr><th scope="row">Qwen3.7-Plus</th><td>Claude Code</td><td class="primary">1.7</td><td>0.0</td><td>0.0</td><td>0.0</td><td>10.0</td><td>0.0</td><td>0.0</td></tr>
+              <tr><th scope="row">Gemini 3.6 Flash</th><td>Claude Code</td><td class="primary">0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="keys"><a href="#lighting"><b>RD</b> Rendering Dynamics</a> <a href="#globe"><b>SM</b> Spatial Motion</a> <a href="#drawing"><b>IR</b> Input Response</a> <a href="#reveal"><b>VP</b> Visibility Progression</a> <a href="#potions"><b>PS</b> Process State</a> <a href="#sand"><b>RE</b> Rule Evolution</a></p>
+      </section>
+      <section id="result-multiple" class="result" aria-label="Multiple defects" hidden>
+        <p class="table-caption">19 interactive tests with 67 defects. Recall measures how many defects were found. Dice also penalizes false alarms, averaged per application (macro) or pooled across all defects (micro). All scores are percentages.</p>
+        <div class="table-container" tabindex="0" role="region" aria-label="Scroll multiple defects results">
+          <table class="multiple">
+            <thead><tr><th scope="col">Model</th><th scope="col">Recall</th><th scope="col">Macro Dice</th><th scope="col">Micro Dice</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">GPT-5.6 Sol</th><td class="primary"><strong>26.9</strong></td><td><strong>23.0</strong></td><td><strong>21.4</strong></td></tr>
+              <tr><th scope="row">GPT-5.6 Luna</th><td class="primary">14.9</td><td>15.1</td><td>14.0</td></tr>
+              <tr><th scope="row">GPT-5.6 Terra</th><td class="primary">13.4</td><td>15.0</td><td>14.5</td></tr>
+              <tr><th scope="row">Claude Opus 5</th><td class="primary">11.9</td><td>12.1</td><td>12.5</td></tr>
+              <tr><th scope="row">MiniMax M3</th><td class="primary">1.5</td><td>3.5</td><td>2.3</td></tr>
+              <tr><th scope="row">Gemini 3.6 Flash</th><td class="primary">1.5</td><td>2.6</td><td>2.2</td></tr>
+              <tr><th scope="row">Qwen3.7-Plus</th><td class="primary">1.5</td><td>2.1</td><td>2.1</td></tr>
+              <tr><th scope="row">Kimi K2.6</th><td class="primary">1.5</td><td>1.3</td><td>2.6</td></tr>
+              <tr><th scope="row">MiMo-V2.5</th><td class="primary">0.0</td><td>0.0</td><td>0.0</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="result-video" class="result" aria-label="Gold video" hidden>
+        <p class="table-caption">Accuracy on the same 120 single-defect tasks when the recording and actions are provided. Gain is the change from interactive testing, in percentage points.</p>
+        <div class="table-container" tabindex="0" role="region" aria-label="Scroll gold video results">
+          <table class="video">
+            <thead><tr><th scope="col">Model</th><th scope="col">Overall</th><th scope="col">Gain</th><th scope="col"><abbr title="Rendering Dynamics">RD</abbr></th><th scope="col"><abbr title="Spatial Motion">SM</abbr></th><th scope="col"><abbr title="Input Response">IR</abbr></th><th scope="col"><abbr title="Visibility Progression">VP</abbr></th><th scope="col"><abbr title="Process State">PS</abbr></th><th scope="col"><abbr title="Rule Evolution">RE</abbr></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">GPT-5.6 Sol</th><td class="primary"><strong>60.8</strong></td><td>+35.0</td><td><strong>60.0</strong></td><td><strong>72.0</strong></td><td>60.0</td><td><strong>65.0</strong></td><td><strong>60.0</strong></td><td><strong>40.0</strong></td></tr>
+              <tr><th scope="row">GPT-5.6 Terra</th><td class="primary">46.7</td><td>+26.7</td><td>48.0</td><td>52.0</td><td>50.0</td><td>45.0</td><td>46.7</td><td>33.3</td></tr>
+              <tr><th scope="row">Seed2.1 Pro</th><td class="primary">45.0</td><td>+40.8</td><td>36.0</td><td>40.0</td><td>45.0</td><td>60.0</td><td>53.3</td><td><strong>40.0</strong></td></tr>
+              <tr><th scope="row">GPT-5.6 Luna</th><td class="primary">43.3</td><td>+25.8</td><td>48.0</td><td>40.0</td><td>45.0</td><td>55.0</td><td>33.3</td><td>33.3</td></tr>
+              <tr><th scope="row">Gemini 3.6 Flash</th><td class="primary">37.5</td><td>+37.5</td><td>32.0</td><td>32.0</td><td>40.0</td><td>50.0</td><td>40.0</td><td>33.3</td></tr>
+              <tr><th scope="row">Claude Opus 5</th><td class="primary">34.2</td><td>+15.9</td><td>24.0</td><td>20.0</td><td><strong>65.0</strong></td><td>45.0</td><td>33.3</td><td>20.0</td></tr>
+              <tr><th scope="row">Kimi K2.6</th><td class="primary">21.7</td><td>+20.0</td><td>12.0</td><td>12.0</td><td>25.0</td><td>35.0</td><td>33.3</td><td>20.0</td></tr>
+              <tr><th scope="row">Qwen3.7-Plus</th><td class="primary">18.3</td><td>+16.6</td><td>4.0</td><td>20.0</td><td>20.0</td><td>35.0</td><td>26.7</td><td>6.7</td></tr>
+              <tr><th scope="row">MiMo-V2.5</th><td class="primary">15.0</td><td>+12.5</td><td>12.0</td><td>4.0</td><td>25.0</td><td>20.0</td><td>13.3</td><td>20.0</td></tr>
+              <tr><th scope="row">MiniMax M3</th><td class="primary">10.8</td><td>+6.6</td><td>12.0</td><td>0.0</td><td>20.0</td><td>15.0</td><td>6.7</td><td>13.3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="keys"><a href="#lighting"><b>RD</b> Rendering Dynamics</a> <a href="#globe"><b>SM</b> Spatial Motion</a> <a href="#drawing"><b>IR</b> Input Response</a> <a href="#reveal"><b>VP</b> Visibility Progression</a> <a href="#potions"><b>PS</b> Process State</a> <a href="#sand"><b>RE</b> Rule Evolution</a></p>
+      </section>
+      </div>
+    </section>
+
+    <section class="section" id="Examples">
+      <div class="container">
+        <h2>WebMetaBench Examples</h2>
+        <p class="intro">Each recording shows the defective version. Try the two builds in separate tabs, then reveal the answer. The requirement titles link to the full checklists. A desktop browser with WebGL and a mouse is recommended.</p>
+      <article class="example lighting" id="lighting" data-sample="Juanescacha__Portfolio__defect_01__requirements_v1">
+        <h3 class="section-title"><span>01</span> Rendering Dynamics</h3>
+        <div class="example-body">
+          <div class="recording">
+            <video class="video" controls playsinline preload="none" poster="media/lighting.jpg" width="1280" height="720" aria-label="3D workstation, defective version" src="media/lighting.mp4"></video>
+            <div class="transport">
+              <span>3D workstation</span>
+              <div class="speed" role="group" aria-label="Playback speed for 3D workstation">
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+              </div>
+            </div>
+            <div class="links">
+              <a href="demos/lighting/original/" target="_blank" rel="noopener noreferrer" aria-label="Open original 3D workstation in another tab">Original <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a href="demos/lighting/defective/" target="_blank" rel="noopener noreferrer" aria-label="Open defective 3D workstation in another tab">Defective <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="task">
+            <h4>As the desk turns, does the light stay in the room or travel with the camera?</h4>
+            <p class="directions">Drag across the workstation until you can see the back of the monitor. Reverse the drag to compare the same surfaces.</p>
+            <div class="track">
+              <div class="track-title"><a href="https://github.com/Staudinger0325/webmetabench/blob/main/dataset/prompts/Juanescacha__Portfolio__defect_01__requirements_v1.md" target="_blank" rel="noopener noreferrer" title="Open full checklist">R5 &middot; Workstation orbit and fixed lighting <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+              <blockquote>The scene’s main light and fill light must remain anchored in workstation space and must not orbit with the camera.</blockquote>
+            </div>
+            <details class="answer">
+              <summary>Ground truth</summary>
+              <p>The light follows the camera. When the view turns, the back of the monitor and the side of the PC brighten as they face the viewer. With fixed lighting, those surfaces should stay in shadow.</p>
+            </details>
+          </div>
+        </div>
+      </article>
+      <article class="example globe" id="globe" data-sample="kuasar-mknd__visualdon-projet__defect_03__requirements_v1">
+        <h3 class="section-title"><span>02</span> Spatial Motion</h3>
+        <div class="example-body">
+          <div class="recording">
+            <video class="video" controls playsinline preload="none" poster="media/globe.jpg" width="1280" height="720" aria-label="Interactive globe, defective version" src="media/globe.mp4"></video>
+            <div class="transport">
+              <span>Interactive globe</span>
+              <div class="speed" role="group" aria-label="Playback speed for Interactive globe">
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+              </div>
+            </div>
+            <div class="links">
+              <a href="demos/globe/original/" target="_blank" rel="noopener noreferrer" aria-label="Open original Interactive globe in another tab">Original <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a href="demos/globe/defective/" target="_blank" rel="noopener noreferrer" aria-label="Open defective Interactive globe in another tab">Defective <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="task">
+            <h4>Do borders stay attached to their countries as the globe crosses a pole?</h4>
+            <p class="directions">On the right-hand globe, drag vertically through a pole. Keep dragging after crossing it, then reverse direction.</p>
+            <div class="track">
+              <div class="track-title"><a href="https://github.com/Staudinger0325/webmetabench/blob/main/dataset/prompts/kuasar-mknd__visualdon-projet__defect_03__requirements_v1.md" target="_blank" rel="noopener noreferrer" title="Open full checklist">R11 &middot; Globe layers across pole crossings <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+              <blockquote>When the user continuously holds and drags the interactive globe vertically across either pole and keeps moving, the ocean, country fills, border outlines, and hover outline must always use the same current projection and rotation phase.</blockquote>
+            </div>
+            <details class="answer">
+              <summary>Ground truth</summary>
+              <p>The fills rotate immediately, but the borders keep moving in the old direction for about 420 ms. They slide off the countries, then realign. A still image taken after release looks correct.</p>
+            </details>
+          </div>
+        </div>
+      </article>
+      <article class="example reveal" id="reveal" data-sample="Om101101__Obys-Agency-Clone__defect_03__requirements_v1">
+        <h3 class="section-title"><span>03</span> Visibility Progression</h3>
+        <div class="example-body">
+          <div class="recording">
+            <video class="video" controls playsinline preload="none" poster="media/reveal.jpg" width="1280" height="720" aria-label="Obys Agency, defective version" src="media/reveal.mp4"></video>
+            <div class="transport">
+              <span>Obys Agency</span>
+              <div class="speed" role="group" aria-label="Playback speed for Obys Agency">
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+              </div>
+            </div>
+            <div class="links">
+              <a href="demos/reveal/original/" target="_blank" rel="noopener noreferrer" aria-label="Open original Obys Agency in another tab">Original <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a href="demos/reveal/defective/" target="_blank" rel="noopener noreferrer" aria-label="Open defective Obys Agency in another tab">Defective <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="task">
+            <h4>Does the first reveal start shrinking as soon as the pointer leaves?</h4>
+            <p class="directions">Scroll to OUR PROJECTS. Hover over the first image, then move quickly and diagonally onto its neighbor without pausing in the gap.</p>
+            <div class="track">
+              <div class="track-title"><a href="https://github.com/Staudinger0325/webmetabench/blob/main/dataset/prompts/Om101101__Obys-Agency-Clone__defect_03__requirements_v1.md" target="_blank" rel="noopener noreferrer" title="Open full checklist">R7 &middot; Independent project card states <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+              <blockquote>When the user moves from a project card with an established local reveal into another card, the departing card begins continuously contracting toward its first image as soon as the pointer crosses its boundary, while the new card starts responding around its new internal pointer position.</blockquote>
+            </div>
+            <details class="answer">
+              <summary>Ground truth</summary>
+              <p>The first reveal freezes at its last position and size for about 520 ms as the next one opens. Both appear active. The fault is the delayed start of the first reveal’s contraction, not simply two transitions overlapping.</p>
+            </details>
+          </div>
+        </div>
+      </article>
+      <article class="example drawing" id="drawing" data-sample="toeverything__AFFiNE__defect_03__requirements_v1">
+        <h3 class="section-title"><span>04</span> Input Response</h3>
+        <div class="example-body">
+          <div class="recording">
+            <video class="video" controls playsinline preload="none" poster="media/drawing.jpg" width="1280" height="720" aria-label="AFFiNE · BlockSuite, defective version" src="media/drawing.mp4"></video>
+            <div class="transport">
+              <span>AFFiNE · BlockSuite</span>
+              <div class="speed" role="group" aria-label="Playback speed for AFFiNE · BlockSuite">
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+              </div>
+            </div>
+            <div class="links">
+              <a href="demos/drawing/original/?init=empty&mode=edgeless&amp;room=wmb-original" target="_blank" rel="noopener noreferrer" aria-label="Open original AFFiNE · BlockSuite in another tab">Original <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a href="demos/drawing/defective/?init=empty&mode=edgeless&amp;room=wmb-defective" target="_blank" rel="noopener noreferrer" aria-label="Open defective AFFiNE · BlockSuite in another tab">Defective <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="task">
+            <h4>Can a single stroke switch from a straight line to freehand drawing?</h4>
+            <p class="directions">Choose Pen on the Edgeless canvas. Hold Shift while drawing horizontally, release only Shift, then move diagonally without lifting the pointer.</p>
+            <div class="track">
+              <div class="track-title"><a href="https://github.com/Staudinger0325/webmetabench/blob/main/dataset/prompts/toeverything__AFFiNE__defect_03__requirements_v1.md" target="_blank" rel="noopener noreferrer" title="Open full checklist">R9 &middot; Shift constraint and stroke style <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+              <blockquote>After Shift is released, subsequent path points must immediately resume following the pointer, allowing one continuous stroke to contain both a constrained segment and a freehand segment.</blockquote>
+            </div>
+            <details class="answer">
+              <summary>Ground truth</summary>
+              <p>The stroke stays horizontal even after Shift is released. Free drawing resumes only when the user lifts the pointer and starts another stroke.</p>
+            </details>
+          </div>
+        </div>
+      </article>
+      <article class="example sand" id="sand" data-sample="playcanvas__engine__defect_01__requirements_v1">
+        <h3 class="section-title"><span>05</span> Rule Evolution</h3>
+        <div class="example-body">
+          <div class="recording">
+            <video class="video" controls playsinline preload="none" poster="media/sand.jpg" width="1280" height="720" aria-label="PlayCanvas · Integer Textures, defective version" src="media/sand.mp4"></video>
+            <div class="transport">
+              <span>PlayCanvas · Integer Textures</span>
+              <div class="speed" role="group" aria-label="Playback speed for PlayCanvas · Integer Textures">
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+              </div>
+            </div>
+            <div class="links">
+              <a href="demos/sand/original/iframe/shaders_integer-textures.html" target="_blank" rel="noopener noreferrer" aria-label="Open original PlayCanvas · Integer Textures in another tab">Original <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a href="demos/sand/defective/iframe/shaders_integer-textures.html" target="_blank" rel="noopener noreferrer" aria-label="Open defective PlayCanvas · Integer Textures in another tab">Defective <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="task">
+            <h4>What happens to the pile when falling grains hit the wall?</h4>
+            <p class="directions">Hold the pointer down above the center of the wall to pour sand. Shift-click a small opening in the wall and watch how the pile develops. Space resets the scene.</p>
+            <div class="track">
+              <div class="track-title"><a href="https://github.com/Staudinger0325/webmetabench/blob/main/dataset/prompts/playcanvas__engine__defect_01__requirements_v1.md" target="_blank" rel="noopener noreferrer" title="Open full checklist">R5 &middot; Sand accumulation and obstacle response <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+              <blockquote>Long-running evolution may retain random details and locally asymmetrical contours, but the entire pile must not drift continuously in one fixed horizontal direction or form parallel bands sustained over time by a one-direction bias.</blockquote>
+            </div>
+            <details class="answer">
+              <summary>Ground truth</summary>
+              <p>Blocked grains repeatedly favor the same diagonal instead of spreading to both sides. The pile drifts sideways and develops persistent bands, rather than just a momentary uneven edge.</p>
+            </details>
+          </div>
+        </div>
+      </article>
+      <article class="example potions" id="potions" data-sample="pixijs__open-games__puzzling-potions__defect_12__requirements_v1">
+        <h3 class="section-title"><span>06</span> Process State</h3>
+        <div class="example-body">
+          <div class="recording">
+            <video class="video" controls playsinline preload="none" poster="media/potions.jpg" width="1280" height="720" aria-label="Puzzling Potions, defective version" src="media/potions.mp4"></video>
+            <div class="transport">
+              <span>Puzzling Potions</span>
+              <div class="speed" role="group" aria-label="Playback speed for Puzzling Potions">
+                <button type="button" data-speed="0.25" aria-pressed="false">0.25&times;</button>
+                <button type="button" data-speed="0.5" aria-pressed="false">0.5&times;</button>
+                <button type="button" data-speed="1" aria-pressed="true">1&times;</button>
+              </div>
+            </div>
+            <div class="links">
+              <a href="demos/potions/original/" target="_blank" rel="noopener noreferrer" aria-label="Open original Puzzling Potions in another tab">Original <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+              <a href="demos/potions/defective/" target="_blank" rel="noopener noreferrer" aria-label="Open defective Puzzling Potions in another tab">Defective <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            </div>
+          </div>
+          <div class="task">
+            <h4>After Resume, does the game resolve a new match?</h4>
+            <p class="directions">Start a round, pause with the board at rest, and press Resume. Swap adjacent ingredients to make a line of three.</p>
+            <div class="track">
+              <div class="track-title"><a href="https://github.com/Staudinger0325/webmetabench/blob/main/dataset/prompts/pixijs__open-games__puzzling-potions__defect_12__requirements_v1.md" target="_blank" rel="noopener noreferrer" title="Open full checklist">R11 &middot; Pause and resume <svg class="out" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+              <blockquote>Whether the pause began while the board was settled or during clearing, resuming must allow both the current sequence and every later match formed by a legal move to proceed through clearing, scoring, falling, refill, and cascades.</blockquote>
+            </div>
+            <details class="answer">
+              <summary>Ground truth</summary>
+              <p>The timer restarts and the board accepts the swap, but the three matching pieces stay put. The score does not increase, and nothing falls or refills.</p>
+            </details>
+          </div>
+        </div>
+      </article>
+      </div>
+    </section>
+
+    <section class="section" id="CaseStudy">
+      <div class="container">
+        <h2>Case Study: A Video Reasoning Failure</h2>
+        <p class="intro">GPT-5.6 Sol reached the right scene in <em>The Drawn Dimension</em> and recorded the right interaction. What did it miss?</p>
+        <div class="case-grid">
+          <div>
+            <video id="evidence" class="video" controls playsinline preload="metadata" poster="media/entrance.jpg" width="1440" height="1000" src="media/step_04_page.mp4" aria-label="GPT-5.6 Sol's original recording of the entrance cat"></video>
+            <p class="caption">The agent’s original recording &middot; 9 seconds at 12 fps. The screen capture does not show the cursor.</p>
+          </div>
+          <div class="case-text">
+            <h3>R3 &middot; Cat Pointer Gaze</h3>
+            <p>As the pointer moves around the entrance courtyard, both pupils should track it smoothly, with less travel vertically. They should face forward again when the pointer returns to the center.</p>
+            <h3>GPT-5.6 Sol’s report</h3>
+            <blockquote>“Exact pupil travel bounds and true touch-neutral gaze could not be conclusively measured.”</blockquote>
+            <p>The agent reported an unrelated issue with Escape in the map view (R9). It listed the cat’s gaze as a coverage limitation.</p>
+          </div>
+        </div>
+        <figure class="strip">
+          <div class="frame-buttons" role="group" aria-label="Seek to a frame in the agent recording">
+            <button type="button" data-at="2.75">Left <span>2.75 s</span></button>
+            <button type="button" data-at="4.25">Right <span>4.25 s</span></button>
+            <button type="button" data-at="5.75">Up <span>5.75 s</span></button>
+            <button type="button" data-at="7.25">Down <span>7.25 s</span></button>
+            <button type="button" data-at="8.5">Center <span>8.50 s</span></button>
+          </div>
+          <img loading="lazy" src="media/courtyard.png" width="1841" height="256" alt="The five red rings mark left, right, up, down and center pointer commands in the courtyard.">
+          <img loading="lazy" src="media/pupils.png" width="1841" height="293" alt="The cat's pupils stay at the same cyan guides in all five enlarged crops.">
+          <figcaption>Figure 10. Select a timestamp to pause the recording at that frame. Red rings show commanded pointer positions; cyan guides mark the same pupil positions in each 88 &times; 72 pixel crop. Both are annotations.</figcaption>
+        </figure>
+        <p class="conclusion"><strong>Ground truth.</strong> Both pupils stay fixed, even as the pointer moves across the courtyard. The agent did not need to measure how far the eyes should move to see that they never moved at all.</p>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p>Website adapted from <a href="https://llyx97.github.io/video_reason_bench/">VideoReasonBench</a> by Yuanxin Liu et al., based on <a href="https://snap-research.github.io/Panda-70M/">Panda-70M</a> and <a href="https://videommmu.github.io/">Video-MMMU</a>. Template: <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a>.</p>
+    <p>Interactive examples use the original projects and benchmark variants. <a href="https://github.com/Staudinger0325/webmetabench/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a></p>
+  </footer>
+</body>
+</html>

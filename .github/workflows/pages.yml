@@ -1,0 +1,49 @@
+name: WebMetaBench project page
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'website/**'
+      - 'scripts/build_paper_site.py'
+      - '.github/workflows/pages.yml'
+      - 'dataset/provenance.json'
+      - 'dataset/single_defect.json'
+      - 'dataset/gold_videos.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paper-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Assemble the paper, recordings and paired interactive examples
+        env:
+          REPOSITORY: ${{ github.event.repository.name }}
+        run: python3 scripts/build_paper_site.py --base-path "/$REPOSITORY"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish project page
+        id: deploy
+        uses: actions/deploy-pages@v4
